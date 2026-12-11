@@ -294,57 +294,55 @@ module control_signal
 	endfunction
 
 	/*
-		Unofficial read-modify-write ops (SLO RLA SRE RRA DCP ISC) are all
-		xxx_xx11, with the operation in IR[7:5]. They take two steps.
-		1. Modify. The operand is in TL (zpg, zpx, abs, abx, aby, addressed by D)
-		   or DL ((zp,X) and (zp),Y, addressed by T). The shift's carry goes to C.
-		2. Combine, during the write state. The new value is on the data bus, and
-		   A gets the official op of A and that value, with that op's flags.
-		   RRA's ADC sees the carry from step 1.
+		Read-modify-write ops pick their operation with IR[7:5].
+		1. Modify, in the opcode's own state. The group-2 op (ASL ROL LSR ROR
+		   DEC INC) runs on the operand in TL (zpg, zpx, abs, abx, aby,
+		   addressed by D) or DL ((zp,X) and (zp),Y, addressed by T). Shifts set
+		   C from the bit shifted out.
+		2. Unofficial ops (SLO RLA SRE RRA DCP ISC, xxx_xx11) then combine,
+		   during the write state. The new value is on the data bus, and A gets
+		   the group-1 op of A and that value, with that op's flags. RRA's ADC
+		   sees the carry from step 1.
+		The official ops set N and Z in step 1; the unofficial ones leave them
+		to step 2.
 	*/
 	function automatic bit is_uo_rmw();
 		return IR_in[1:0] == 2'b11;
 	endfunction
 
-	function void do_uo_rmw_modify(bit operand_in_DL);
+	function void do_group2_modify(bit operand_in_DL);
 		let opnd_a = operand_in_DL ? aluSel_a_DL : aluSel_a_TL;
 		let opnd_b = operand_in_DL ? aluSel_b_DL : aluSel_b_TL;
+		let set_nz = ~is_uo_rmw();
 		case (IR_in[7:5])
-			// SLO: ASL
-			3'b000: begin
-				do_alu(alu_adc, opnd_a, opnd_b);
-				mask_alu_p('{N: 0, V: 0, Z: 0, C: 1});
-			end
-			// RLA: ROL
+			// ASL: M + M
+			3'b000: do_alu(alu_adc, opnd_a, opnd_b);
+			// ROL: M + M + C
 			3'b001: begin
 				do_alu(alu_adc, opnd_a, opnd_b);
 				C_ctl = P_in.C;
-				mask_alu_p('{N: 0, V: 0, Z: 0, C: 1});
 			end
-			// SRE: LSR
-			3'b010: begin
-				do_alu(alu_ror, opnd_a, opnd_b);
-				mask_alu_p('{N: 0, V: 0, Z: 0, C: 1});
-			end
-			// RRA: ROR
+			// LSR
+			3'b010: do_alu(alu_ror, opnd_a, opnd_b);
+			// ROR
 			3'b011: begin
 				do_alu(alu_ror, opnd_a, opnd_b);
 				C_ctl = P_in.C;
-				mask_alu_p('{N: 0, V: 0, Z: 0, C: 1});
 			end
-			// DCP: DEC, no flags
+			// DEC: M + ~1 + 1
 			3'b110: begin
 				do_alu(alu_adc, opnd_a, aluSel_b_1);
 				b_invert = 1;
 				C_ctl = 1;
 			end
-			// ISC: INC, no flags
-			3'b111: begin
-				do_alu(alu_adc, opnd_a, aluSel_b_1);
-			end
+			// INC
+			3'b111: do_alu(alu_adc, opnd_a, aluSel_b_1);
 			default:
-				$error("Not an unofficial read-modify-write op %x", IR_in);
+				$error("Not a read-modify-write op %x", IR_in);
 		endcase
+		// Shifts (IR[7] clear) set C; unofficial DEC and INC set nothing
+		if (set_nz | ~IR_in[7])
+			mask_alu_p('{N: set_nz, V: 0, Z: set_nz, C: ~IR_in[7]});
 		if (operand_in_DL) begin
 			DLmux_sel = dlSel_ALU_out;
 			DL_ld = 1;
@@ -963,62 +961,22 @@ module control_signal
 				do_load('{A: 0, X: 0, Y:1});
 			end
 			/* rmw/zpg-abs */
-			ASL_ZPG, ASL_ZPX,
-			ASL_ABS, ASL_ABX: begin
+			ASL_ZPG, ASL_ZPX, ASL_ABS, ASL_ABX,
+			ROL_ZPG, ROL_ZPX, ROL_ABS, ROL_ABX,
+			LSR_ZPG, LSR_ZPX, LSR_ABS, LSR_ABX,
+			ROR_ZPG, ROR_ZPX, ROR_ABS, ROR_ABX,
+			DEC_ZPG, DEC_ZPX, DEC_ABS, DEC_ABX,
+			INC_ZPG, INC_ZPX, INC_ABS, INC_ABX,
+			// UO
+			SLO_ZPG, SLO_ZPX, SLO_ABS, SLO_ABX, SLO_ABY,
+			RLA_ZPG, RLA_ZPX, RLA_ABS, RLA_ABX, RLA_ABY,
+			SRE_ZPG, SRE_ZPX, SRE_ABS, SRE_ABX, SRE_ABY,
+			RRA_ZPG, RRA_ZPX, RRA_ABS, RRA_ABX, RRA_ABY,
+			DCP_ZPG, DCP_ZPX, DCP_ABS, DCP_ABX, DCP_ABY,
+			ISC_ZPG, ISC_ZPX, ISC_ABS, ISC_ABX, ISC_ABY: begin
 				setReadMem();
 				setMemBusSource(DHm, DLm);
-				do_alu(alu_adc, aluSel_a_TL, aluSel_b_TL);
-				TLmux_sel = tlSel_ALU_out;
-				TL_ld = 1;
-				mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
-			end
-			DEC_ZPG, DEC_ZPX,
-			DEC_ABS, DEC_ABX: begin
-				do_alu(alu_adc, aluSel_a_TL, aluSel_b_1);
-				b_invert = 1;
-				C_ctl = 1'b1;
-				setDataBusSource(db_src_ALUd);
-				TLmux_sel = tlSel_ALU_out;
-				TL_ld = 1;
-				mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
-			end
-			INC_ZPG, INC_ZPX,
-			INC_ABS, INC_ABX: begin
-				do_alu(alu_adc, aluSel_a_TL, aluSel_b_1);
-				setDataBusSource(db_src_ALUd);
-				TLmux_sel = tlSel_ALU_out;
-				TL_ld = 1;
-				mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
-			end
-			LSR_ZPG, LSR_ZPX,
-			LSR_ABS, LSR_ABX: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
-				do_alu(alu_ror, aluSel_a_A, aluSel_b_TL);
-				C_ctl = 0;
-				TLmux_sel = tlSel_ALU_out;
-				TL_ld = 1;
-				mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
-			end
-			ROL_ZPG, ROL_ZPX,
-			ROL_ABS, ROL_ABX: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
-				do_alu(alu_adc, aluSel_a_TL, aluSel_b_TL);
-				TLmux_sel = tlSel_ALU_out;
-				TL_ld = 1;
-				C_ctl = P_in.C;
-				mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
-			end
-			ROR_ZPG, ROR_ZPX,
-			ROR_ABS, ROR_ABX: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
-				do_alu(alu_ror, aluSel_a_A, aluSel_b_TL);
-				TLmux_sel = tlSel_ALU_out;
-				TL_ld = 1;
-				C_ctl = P_in.C;
-				mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
+				do_group2_modify(0);
 			end
 			// UO
 			LAX_ABY,
@@ -1050,20 +1008,11 @@ module control_signal
 			end
 			// #endregion
 			// #region UO read-modify-write, modify step
-			SLO_ZPG, RLA_ZPG, SRE_ZPG, RRA_ZPG, DCP_ZPG, ISC_ZPG,
-			SLO_ZPX, RLA_ZPX, SRE_ZPX, RRA_ZPX, DCP_ZPX, ISC_ZPX,
-			SLO_ABS, RLA_ABS, SRE_ABS, RRA_ABS, DCP_ABS, ISC_ABS,
-			SLO_ABX, RLA_ABX, SRE_ABX, RRA_ABX, DCP_ABX, ISC_ABX,
-			SLO_ABY, RLA_ABY, SRE_ABY, RRA_ABY, DCP_ABY, ISC_ABY: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
-				do_uo_rmw_modify(0);
-			end
 			SLO_XID, RLA_XID, SRE_XID, RRA_XID, DCP_XID, ISC_XID,
 			SLO_IDY, RLA_IDY, SRE_IDY, RRA_IDY, DCP_IDY, ISC_IDY: begin
 				setReadMem();
 				setMemBusSource(THm, TLm);
-				do_uo_rmw_modify(1);
+				do_group2_modify(1);
 			end
 			// #endregion
 			// #region XID
