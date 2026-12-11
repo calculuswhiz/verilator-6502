@@ -19,27 +19,13 @@ module ALU
 	output logic [7:0] f
 );
 
-	// Determine operation (aluops.sv):
-	/*
-		Only needs to support basic operations for standard instructions:
-			(The control unit will handle when to use each one.)
-			0. carry-addition:		Anything that requires addition/subtraction.
-														Includes INC/DEC/ASL/ROL
-			1. exclusive or:			EOR instruction
-			2. or:          			ORA instruction
-			3. and:         			AND instruction, also unofficial SAX/LAX-type
-			4. rotate right: 			ROR, LSR
-			---
-			For these, use operand a for Accumulator, and b for Value
-			5. slo
-			6. rla
-			7. rle
-			8. rra
-			9. alr
-			a. arr
-			---
-			f. pass A             Default
-	*/
+	// The operations are listed with aluop_t in cpu_pkg. The control unit
+	// picks which to use:
+	// - alu_adc also subtracts (with b_invert), and does INC, DEC, ASL and ROL.
+	// - alu_ror also does LSR.
+	// - The unofficial combined ops (alu_slo to alu_arr) take the accumulator
+	//   as a and the memory value as b.
+	// - alu_pas, and any unused code, passes a through.
 
 	wire [8:0] b_prime = {1'b0, (b_invert ? ~b : b)};
 	logic [8:0] b_2_prime;
