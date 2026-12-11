@@ -46,3 +46,18 @@ asm_bitwise :: proc(t: ^testing.T) {run_asm_test(t, "bitwise")}
 
 @(test)
 asm_compare :: proc(t: ^testing.T) {run_asm_test(t, "compare")}
+
+@(test)
+asm_indexed :: proc(t: ^testing.T) {run_asm_test(t, "indexed")}
+
+@(test)
+asm_bit_decimal :: proc(t: ^testing.T) {run_asm_test(t, "bit_decimal")}
+
+@(test)
+asm_unofficial_imm :: proc(t: ^testing.T) {run_asm_test(t, "unofficial_imm")}
+
+@(test)
+asm_unofficial_rmw :: proc(t: ^testing.T) {run_asm_test(t, "unofficial_rmw")}
+
+@(test)
+asm_unofficial_lax_sax :: proc(t: ^testing.T) {run_asm_test(t, "unofficial_lax_sax")}

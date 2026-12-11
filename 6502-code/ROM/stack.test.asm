@@ -17,6 +17,14 @@ start_program_ROM:
   pla               ; expect A=$a0
   plp               ; expect P=$ff S=$ff
 
+  ; S wraps around within page one
+  ldx #$00
+  txs               ; expect S=$00
+  lda #$5c
+  pha               ; expect [$0100]=$5c S=$ff
+  lda #$00
+  pla               ; expect A=$5c S=$00
+
 trap: jmp trap
 
 end_program_ROM:

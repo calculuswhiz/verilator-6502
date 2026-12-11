@@ -250,6 +250,7 @@ typedef enum logic [11:0] {
   IDY_3 = 12'h120,
   IDY_R = 12'h121,
   IDY_W = 12'h122,
+  IDY_PAGE = 12'h123,
   BRK_IMP_1 = 12'h200,
   BRK_IMP_2 = 12'h300,
   BRK_IMP_3 = 12'h400,

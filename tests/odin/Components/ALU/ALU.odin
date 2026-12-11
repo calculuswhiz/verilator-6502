@@ -16,6 +16,7 @@ AluOp :: enum {
 	alu_sre = 0x7,
 	alu_rra = 0x8,
 	alu_alr = 0x9,
+	alu_arr = 0xa,
 	alu_pas = 0xf,
 }
 
@@ -511,4 +512,50 @@ test_alr :: proc(t: ^testing.T) {
 	testing.expect_value(t, p.negative^, 0)
 	testing.expect_value(t, p.zero^, 0)
 	testing.expect_value(t, p.carry^, 1)
+}
+
+// (a AND b) ROR, C from bit 6 and V from bit 6 XOR bit 5 of the result
+@(test)
+test_arr :: proc(t: ^testing.T) {
+	verilatorContext := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilatorContext)
+
+	alu_inst := create()
+	defer destroy(alu_inst)
+	p := ports(alu_inst)
+
+	p.operation^ = u8(AluOp.alu_arr)
+
+	// Bits 6 and 5 both set: C, no V
+	p.a^, p.b^, p.carryIn^, p.b_invert^ = 0xff, 0xc0, 0, 0
+	eval(alu_inst)
+	testing.expect_value(t, p.f^, 0x60)
+	testing.expect_value(t, p.negative^, 0)
+	testing.expect_value(t, p.zero^, 0)
+	testing.expect_value(t, p.carry^, 1)
+	testing.expect_value(t, p.overflow^, 0)
+
+	// Only bit 6: C and V. Carry in becomes bit 7
+	p.a^, p.b^, p.carryIn^ = 0xff, 0x80, 1
+	eval(alu_inst)
+	testing.expect_value(t, p.f^, 0xc0)
+	testing.expect_value(t, p.negative^, 1)
+	testing.expect_value(t, p.zero^, 0)
+	testing.expect_value(t, p.carry^, 1)
+	testing.expect_value(t, p.overflow^, 1)
+
+	// Only bit 5: V, no C
+	p.a^, p.b^, p.carryIn^ = 0xff, 0x40, 0
+	eval(alu_inst)
+	testing.expect_value(t, p.f^, 0x20)
+	testing.expect_value(t, p.carry^, 0)
+	testing.expect_value(t, p.overflow^, 1)
+
+	// Neither: no C or V
+	p.a^, p.b^ = 0x0f, 0xf0
+	eval(alu_inst)
+	testing.expect_value(t, p.f^, 0x00)
+	testing.expect_value(t, p.zero^, 1)
+	testing.expect_value(t, p.carry^, 0)
+	testing.expect_value(t, p.overflow^, 0)
 }

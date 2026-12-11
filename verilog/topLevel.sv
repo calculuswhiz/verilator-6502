@@ -54,6 +54,7 @@ module topLevel (
     // Selection:
     s_mux_src Smux_sel;
     a_mux_src Amux_sel;
+    x_mux_src Xmux_sel;
     // wire SID_sel;
     alu_mux_src_a ALU_Amux_sel;
     alu_mux_src_b ALU_Bmux_sel;
@@ -142,7 +143,7 @@ module topLevel (
 
     always @ (posedge clk) begin 
         if (X_ld)
-            X_out <= data_bus;
+            X_out <= Xmux_sel == xSel_ALU_out ? ALU_out : data_bus;
     end
 
     assign Xbuf_out = X_en ? X_out : 8'bz;
@@ -410,7 +411,7 @@ module topLevel (
         .TL_ld(TL_ld), .TH_ld(TH_ld), .TH_inc(TH_inc),
         .P_ld(P_ld), .IR_ld(IR_ld),
         
-        .Smux_sel(Smux_sel), .Amux_sel(Amux_sel),
+        .Smux_sel(Smux_sel), .Amux_sel(Amux_sel), .Xmux_sel(Xmux_sel),
         .ALU_Amux_sel(ALU_Amux_sel), .ALU_Bmux_sel(ALU_Bmux_sel),
         .PCLmux_sel(PCLmux_sel), .PCHmux_sel(PCHmux_sel),
         .DLmux_sel(DLmux_sel), .DHmux_sel(DHmux_sel),

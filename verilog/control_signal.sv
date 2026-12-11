@@ -47,6 +47,7 @@ module control_signal (
 	// Selection:
 	output s_mux_src Smux_sel,
 	output a_mux_src Amux_sel,
+	output x_mux_src Xmux_sel,
 
 	output alu_mux_src_a ALU_Amux_sel,
 	output alu_mux_src_b ALU_Bmux_sel,
@@ -251,28 +252,118 @@ module control_signal (
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
 	endfunction
 
+	// A = A AND M, then C = N
 	function void do_anc();
-		do_alu(alu_and, aluSel_a_A, aluSel_b_data_bus);
-		A_ld = 1;
-		mask_alu_p('{N: 1, V: 0, Z: 1, C: alu_flags_in.N});
+		do_and();
+		ctl_pvect.C = alu_flags_in.N;
 	endfunction
 
+	// A = (A AND M) >> 1
 	function void do_alr();
 		do_alu(alu_alr, aluSel_a_A, aluSel_b_data_bus);
 		A_ld = 1;
+		Amux_sel = aSel_ALU_out;
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
 	endfunction
 
+	// A = (A AND M) ROR 1, then C = bit 6 and V = bit 6 XOR bit 5 (done in the ALU)
 	function void do_arr();
-		do_alr();
-		C_ctl = 1;
+		do_alu(alu_arr, aluSel_a_A, aluSel_b_data_bus);
+		C_ctl = P_in.C;
+		A_ld = 1;
+		Amux_sel = aSel_ALU_out;
+		mask_alu_p('{N: 1, V: 1, Z: 1, C: 1});
 	endfunction
 
+	// X = (A AND X) - M, without borrow in. Flags as CMP
 	function void do_axs();
-		do_sbc();
+		do_alu(alu_adc, aluSel_a_AX, aluSel_b_data_bus);
+		b_invert = 1;
 		C_ctl = 1;
 		X_ld = 1;
+		Xmux_sel = xSel_ALU_out;
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
+	endfunction
+
+	/*
+		Unofficial read-modify-write ops (SLO RLA SRE RRA DCP ISC) are all
+		xxx_xx11, with the operation in IR[7:5]. They take two steps.
+		1. Modify. The operand is in TL (zpg, zpx, abs, abx, aby, addressed by D)
+		   or DL ((zp,X) and (zp),Y, addressed by T). The shift's carry goes to C.
+		2. Combine, during the write state. The new value is on the data bus, and
+		   A gets the official op of A and that value, with that op's flags.
+		   RRA's ADC sees the carry from step 1.
+	*/
+	function automatic bit is_uo_rmw();
+		return IR_in[1:0] == 2'b11;
+	endfunction
+
+	function void do_uo_rmw_modify(bit operand_in_DL);
+		let opnd_a = operand_in_DL ? aluSel_a_DL : aluSel_a_TL;
+		let opnd_b = operand_in_DL ? aluSel_b_DL : aluSel_b_TL;
+		case (IR_in[7:5])
+			// SLO: ASL
+			3'b000: begin
+				do_alu(alu_adc, opnd_a, opnd_b);
+				mask_alu_p('{N: 0, V: 0, Z: 0, C: 1});
+			end
+			// RLA: ROL
+			3'b001: begin
+				do_alu(alu_adc, opnd_a, opnd_b);
+				C_ctl = P_in.C;
+				mask_alu_p('{N: 0, V: 0, Z: 0, C: 1});
+			end
+			// SRE: LSR
+			3'b010: begin
+				do_alu(alu_ror, opnd_a, opnd_b);
+				mask_alu_p('{N: 0, V: 0, Z: 0, C: 1});
+			end
+			// RRA: ROR
+			3'b011: begin
+				do_alu(alu_ror, opnd_a, opnd_b);
+				C_ctl = P_in.C;
+				mask_alu_p('{N: 0, V: 0, Z: 0, C: 1});
+			end
+			// DCP: DEC, no flags
+			3'b110: begin
+				do_alu(alu_adc, opnd_a, aluSel_b_1);
+				b_invert = 1;
+				C_ctl = 1;
+			end
+			// ISC: INC, no flags
+			3'b111: begin
+				do_alu(alu_adc, opnd_a, aluSel_b_1);
+			end
+			default:
+				$error("Not an unofficial read-modify-write op %x", IR_in);
+		endcase
+		if (operand_in_DL) begin
+			DLmux_sel = dlSel_ALU_out;
+			DL_ld = 1;
+		end
+		else begin
+			TLmux_sel = tlSel_ALU_out;
+			TL_ld = 1;
+		end
+	endfunction
+
+	function void do_uo_rmw_combine();
+		case (IR_in[7:5])
+			3'b000: do_ora();
+			3'b001: do_and();
+			3'b010: do_eor();
+			3'b011: do_adc();
+			3'b110: do_compare(aluSel_a_A);
+			3'b111: do_sbc();
+			default:
+				$error("Not an unofficial read-modify-write op %x", IR_in);
+		endcase
+	endfunction
+
+	// M = A AND X
+	function void do_sax();
+		do_alu(alu_pas, aluSel_a_AX, aluSel_b_A);
+		setDataBusSource(db_src_ALUd);
 	endfunction
 
   always @ (state, P_in, alu_flags_in, IR_in, mem_data) begin
@@ -314,7 +405,7 @@ module control_signal (
 		PCL_inc = 0; PCH_inc = 0;
 		PCH_dec = 0;
 		DL_ld = 0; DH_ld = 0;
-		DL_inc = 0; DH_inc = 0;
+		DL_inc = 0; DH_inc = 0; DH_dec = 0;
 		TL_ld = 0; TH_ld = 0; TH_inc = 0;
 		P_ld = 0;
 		IR_ld = 0;
@@ -322,6 +413,7 @@ module control_signal (
 		// Selection:
 		Smux_sel = sSel_data_bus;
 		Amux_sel = aSel_data_bus;
+		Xmux_sel = xSel_data_bus;
 		ALU_Amux_sel = aluSel_a_A; ALU_Bmux_sel = aluSel_b_A;
 		PCLmux_sel = pclSel_data_bus; PCHmux_sel = pchSel_data_bus;
 		DLmux_sel = dlSel_data_bus; DHmux_sel = dhSel_data_bus;
@@ -390,7 +482,8 @@ module control_signal (
 				DLmux_sel = dlSel_ALU_out;
 				DL_ld = 1;
 				PCL_inc = 1;
-				check_page_invalid_state(1);
+				// The index is unsigned
+				check_page_invalid_state(0);
 			end
 			ABSOLUTE_Y: begin
 				setReadMem();
@@ -400,7 +493,8 @@ module control_signal (
 				DLmux_sel = dlSel_ALU_out;
 				DL_ld = 1;
 				PCL_inc = 1;
-				check_page_invalid_state(1);
+				// The index is unsigned
+				check_page_invalid_state(0);
 			end
 			ABSOLUTE_XYR: begin
 				setReadMem();
@@ -413,10 +507,12 @@ module control_signal (
 				setMemBusSource(DHm, DLm);
 				TL_ld = 1;
 			end
-			ABSOLUTE_W: begin
+			ABSOLUTE_W, ZEROPAGE_W: begin
 				setWriteMem();
 				setMemBusSource(DHm, DLm);
 				setDataBusSource(db_src_TLd);
+				if (is_uo_rmw())
+					do_uo_rmw_combine();
 			end
 			BRANCH_CHECK: begin
 				let branch_taken =
@@ -501,15 +597,23 @@ module control_signal (
 				TLmux_sel = tlSel_ALU_out;
 				TL_ld = 1;
 			end
-			IDY_R: begin
+			// Dummy read from the unfixed address
+			IDY_PAGE: begin
+				setReadMem();
+				setMemBusSource(THm, TLm);
+				if (page_invalid_state != page_normal)
+					TH_inc = 1;
+			end
+			IDY_R, XID_R: begin
 				setReadMem();
 				setMemBusSource(THm, TLm);
 				DL_ld = 1;
 			end
-			IDY_W: begin
+			IDY_W, XID_W: begin
 				setWriteMem();
 				setMemBusSource(THm, TLm);
 				setDataBusSource(db_src_DLd);
+				do_uo_rmw_combine();
 			end
 			boot_3, BUS_NOP: begin
 				// No operand, so PC is already in the right place.
@@ -601,11 +705,6 @@ module control_signal (
 				setReadMem();
 				setMemBusSource(DHm, DLm);
 				TL_ld = 1;
-			end
-			ZEROPAGE_W: begin
-				setWriteMem();
-				setMemBusSource(DHm, DLm);
-				setDataBusSource(db_src_TLd);
 			end
 			ZEROPAGE_X: begin
 				// D += X
@@ -745,10 +844,10 @@ module control_signal (
 				do_asl_acc();
 			end
 			CLC_IMP, CLD_IMP, CLI_IMP, CLV_IMP: begin
-				ctl_pvect.C ^= state[7:5] == 3'b000;
-				ctl_pvect.D ^= state[7:5] == 3'b110;
-				ctl_pvect.I ^= state[7:5] == 3'b010;
-				ctl_pvect.V ^= state[7:5] == 3'b101;
+				ctl_pvect.C &= state[7:5] != 3'b000;
+				ctl_pvect.D &= state[7:5] != 3'b110;
+				ctl_pvect.I &= state[7:5] != 3'b010;
+				ctl_pvect.V &= state[7:5] != 3'b101;
 				P_ld = 1;
 			end
 			DEX_IMP, DEY_IMP: begin
@@ -979,7 +1078,8 @@ module control_signal (
 				mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
 			end
 			// UO
-			LAX_ZPG: begin
+			LAX_ABY,
+			LAX_ZPG, LAX_ZPY, LAX_ABS: begin
 				if (state[4] & ~state[3])
 					page_invalid_state = page_normal;
 				else 
@@ -1001,6 +1101,29 @@ module control_signal (
 					setDataBusSource(db_src_X);
 				else if (~state[1] & ~state[0])
 					setDataBusSource(db_src_Y);
+			end
+			// UO
+			SAX_ZPG, SAX_ZPY, SAX_ABS: begin
+				setWriteMem();
+				setMemBusSource(DHm, DLm);
+				do_sax();
+			end
+			// #endregion
+			// #region UO read-modify-write, modify step
+			SLO_ZPG, RLA_ZPG, SRE_ZPG, RRA_ZPG, DCP_ZPG, ISC_ZPG,
+			SLO_ZPX, RLA_ZPX, SRE_ZPX, RRA_ZPX, DCP_ZPX, ISC_ZPX,
+			SLO_ABS, RLA_ABS, SRE_ABS, RRA_ABS, DCP_ABS, ISC_ABS,
+			SLO_ABX, RLA_ABX, SRE_ABX, RRA_ABX, DCP_ABX, ISC_ABX,
+			SLO_ABY, RLA_ABY, SRE_ABY, RRA_ABY, DCP_ABY, ISC_ABY: begin
+				setReadMem();
+				setMemBusSource(DHm, DLm);
+				do_uo_rmw_modify(0);
+			end
+			SLO_XID, RLA_XID, SRE_XID, RRA_XID, DCP_XID, ISC_XID,
+			SLO_IDY, RLA_IDY, SRE_IDY, RRA_IDY, DCP_IDY, ISC_IDY: begin
+				setReadMem();
+				setMemBusSource(THm, TLm);
+				do_uo_rmw_modify(1);
 			end
 			// #endregion
 			// #region XID
@@ -1052,6 +1175,19 @@ module control_signal (
 				setWriteMem();
 				setMemBusSource(THm, TLm);
 				A_en = 1;
+			end
+			// UO
+			LAX_XID: begin
+				page_invalid_state = page_normal;
+				setReadMem();
+				setMemBusSource(THm, TLm);
+				do_load('{A: 1, X: 1, Y: 0});
+			end
+			SAX_XID: begin
+				page_invalid_state = page_normal;
+				setWriteMem();
+				setMemBusSource(THm, TLm);
+				do_sax();
 			end
 			// #endregion XID
 			// #region IDY
@@ -1122,6 +1258,16 @@ module control_signal (
 			STA_IDY: begin
 				if (page_invalid_state != page_normal)
 					TH_inc = 1;
+			end
+			// UO
+			LAX_IDY: begin
+				if (page_invalid_state != page_normal)
+					TH_inc = 1;
+				else begin
+					setReadMem();
+					setMemBusSource(THm, TLm);
+					do_load('{A: 1, X: 1, Y: 0});
+				end
 			end
 			// #endregion
 			// #region JMP

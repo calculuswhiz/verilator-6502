@@ -23,6 +23,8 @@ typedef enum logic [3:0] {
   alu_rra = 4'h8,
   // AND + LSR
   alu_alr = 4'h9,
+  // AND + ROR, with C = bit 6 and V = bit 6 XOR bit 5 of the result
+  alu_arr = 4'ha,
   // Pass input A
   alu_pas = 4'hf
 } aluop_t;

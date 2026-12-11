@@ -35,6 +35,7 @@ module ALU (
 			7. rle
 			8. rra
 			9. alr
+			a. arr
 			---
 			f. pass A             Default
 	*/
@@ -52,7 +53,7 @@ module ALU (
 				b_2_prime = {b_prime[0], 1'b0, b_prime[7:1]};
 			alu_rra:
 				b_2_prime = {b_prime[0], carryIn, b_prime[7:1]};
-			alu_alr:
+			alu_alr, alu_arr:
 				b_2_prime = 9'(a) & b_prime;
 			default:
 				b_2_prime = b_prime;
@@ -71,7 +72,7 @@ module ALU (
 				result = 9'(a) | b_2_prime;
 			alu_and, alu_rla:
 				result = {1'b1, a} & b_2_prime;
-			alu_ror, alu_alr:
+			alu_ror, alu_alr, alu_arr:
 				result = {b_2_prime[0], carryIn, b_2_prime[7:1]};
 			default:
 				result = 9'(a);
@@ -81,6 +82,11 @@ module ALU (
 		// From NESDEV -: (result ^ A) & (result ^ ~memory) & $80
 		overflow = (result[7] ^ a[7]) & (result[7] ^ b_2_prime[7]);
 		carry = result[8];
+		// ARR's C and V come from bits 6 and 5 of the rotated result
+		if (operation == alu_arr) begin
+			carry = result[6];
+			overflow = result[6] ^ result[5];
+		end
 		negative = result[7];
 		zero = result[7:0] == 0;
 		f = result[7:0];

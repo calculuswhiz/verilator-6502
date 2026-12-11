@@ -55,6 +55,11 @@ typedef enum logic {
 } a_mux_src;
 
 typedef enum logic { 
+	xSel_data_bus = 0, 
+	xSel_ALU_out = 1 
+} x_mux_src;
+
+typedef enum logic { 
 	pchSel_data_bus = 0, 
 	pchSel_memory_bus_h = 1 
 } pch_mux_src;

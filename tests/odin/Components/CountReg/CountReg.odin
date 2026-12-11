@@ -81,4 +81,19 @@ test_CountReg :: proc(t: ^testing.T) {
 	cycle_clock(reg)
 
 	testing.expect_value(t, p.reg_out^, 0x0078)
+	p.load_l^ = 0
+	p.H_rst_n^ = 1
+
+	// Increment L wraps within the page, without carrying into H
+	p.reg_in^ = 0x12ff
+	p.load_h^ = 1
+	p.load_l^ = 1
+	cycle_clock(reg)
+	p.load_h^ = 0
+	p.load_l^ = 0
+	p.L_inc^ = 1
+	cycle_clock(reg)
+
+	testing.expect_value(t, p.reg_out^, 0x1200)
+	p.L_inc^ = 0
 }

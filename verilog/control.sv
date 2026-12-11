@@ -47,6 +47,7 @@ module control (
 	// Selection:
 	output s_mux_src Smux_sel,
 	output a_mux_src Amux_sel,
+	output x_mux_src Xmux_sel,
 	// output SID_sel,
 	output alu_mux_src_a ALU_Amux_sel,
 	output alu_mux_src_b ALU_Bmux_sel,
@@ -117,6 +118,7 @@ module control (
 
 		.Smux_sel(Smux_sel),
 		.Amux_sel(Amux_sel),
+		.Xmux_sel(Xmux_sel),
 		.ALU_Amux_sel(ALU_Amux_sel),
 		.ALU_Bmux_sel(ALU_Bmux_sel),
 		.PCLmux_sel(PCLmux_sel),
