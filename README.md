@@ -18,11 +18,11 @@ This is a purely digital SystemVerilog simulation. It is not a hardware copy of 
 
 This is all you have to do to run all:
 
-    odin test ./tests/odin/
+    odin test ./tests/odin/TestRunner -all-packages
 
-For a single file, e.g., ALU:
+For a single component, e.g., ALU:
 
-    odin test -file ./tests/odin/ALU.odin
+    odin test ./tests/odin/Components/ALU
 
 ### CPU tests
 

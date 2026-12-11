@@ -6,7 +6,6 @@ ifdef DEBUG
   CFLAGS += -glldb -O0 -DDEBUG
 endif
 VERILATOR_FLAGS += -CFLAGS $(CFLAGS)
-MODULEFLAGS = -fmodule-file=TestMap=../obj_dir/TestMap.pcm -fmodule-file=TestMap=../obj_dir/TestMap.pcm
 
 # IMPORTANT: If on mac, make sure you are using llvm's clang.
 CXX := clang++
