@@ -23,7 +23,14 @@ start_program_ROM:
   lda #$5c
   pha               ; expect [$0100]=$5c S=$ff
   lda #$00
-  pla               ; expect A=$5c S=$00
+  pla               ; expect A=$5c S=$00 P=VBDIC ; PLA sets N and Z
+
+  ; TSX sets N and Z from the new X
+  tsx               ; expect X=$00 P=VBDIZC
+  ldx #$80
+  txs
+  lda #$01
+  tsx               ; expect X=$80 P=NVBDIC
 
 trap: jmp trap
 

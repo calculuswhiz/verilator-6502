@@ -761,7 +761,7 @@ module control_signal
 			PLA_IMP: begin
 				setReadMem();
 				setMemBusSource(Spagem, Sm);
-				A_ld = 1;
+				do_load('{A: 1, X: 0, Y: 0});
 				next_state_path = IR_in;
 			end
 			PLP_IMP: begin
@@ -912,7 +912,7 @@ module control_signal
 			end
 			TSX_IMP: begin
 				setDataBusSource(db_src_Sd);
-				X_ld = 1;
+				do_load('{A: 0, X: 1, Y: 0});
 			end
 			TXA_IMP: begin
 				ALU_Amux_sel = aluSel_a_X;
@@ -963,15 +963,21 @@ module control_signal
 				mask_alu_p('{N: 0, V: 0, Z: 1, C: 0});
 			end
 			CMP_ABX, CMP_ABY,
-			CMP_ZPG, CMP_ZPX, CMP_ABS,
-			CPX_ZPG, CPX_ABS, CPY_ZPG, CPY_ABS: begin
-				if (state[5] | ~state[4] | ~state[3])
+			CMP_ZPG, CMP_ZPX, CMP_ABS: begin
+				if (~state[4] | ~state[3])
 					page_invalid_state = page_normal;
 				else 
 					fix_page_addressor();
 				setReadMem();
 				setMemBusSource(DHm, DLm);
 				do_compare(aluSel_a_A);
+			end
+			// CPX is $Ex, CPY is $Cx
+			CPX_ZPG, CPX_ABS, CPY_ZPG, CPY_ABS: begin
+				page_invalid_state = page_normal;
+				setReadMem();
+				setMemBusSource(DHm, DLm);
+				do_compare(state[5] ? aluSel_a_X : aluSel_a_Y);
 			end
 			EOR_ABX, EOR_ABY,
 			EOR_ZPG, EOR_ZPX, EOR_ABS: begin
