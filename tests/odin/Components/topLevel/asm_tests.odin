@@ -61,3 +61,6 @@ asm_unofficial_rmw :: proc(t: ^testing.T) {run_asm_test(t, "unofficial_rmw")}
 
 @(test)
 asm_unofficial_lax_sax :: proc(t: ^testing.T) {run_asm_test(t, "unofficial_lax_sax")}
+
+@(test)
+asm_unofficial_nop :: proc(t: ^testing.T) {run_asm_test(t, "unofficial_nop")}

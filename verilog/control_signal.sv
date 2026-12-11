@@ -870,8 +870,13 @@ module control_signal (
 			LSR_ACC: begin
 				do_lsr_acc();
 			end
-			NOP_IMP: begin
+			NOP_IMP,
+			// UO
+			NOP_IMPa, NOP_IMPb, NOP_IMPc, NOP_IMPd, NOP_IMPe, NOP_IMPf: begin
 			end
+			// UO. Skip the operand
+			NOP_IMMa, NOP_IMMb, NOP_IMMc, NOP_IMMd, NOP_IMMe:
+				fetchAddressOpcode();
 			ROL_ACC: begin
 				do_asl_acc();
 				C_ctl = P_in.C;
@@ -968,6 +973,18 @@ module control_signal (
 				setReadMem();
 				setMemBusSource(DHm, DLm);
 				do_eor();
+			end
+			// UO. Read the operand like LDA would, but keep nothing
+			NOP_ABXa, NOP_ABXb, NOP_ABXc, NOP_ABXd, NOP_ABXe, NOP_ABXf,
+			NOP_ZPGa, NOP_ZPGb, NOP_ZPGc,
+			NOP_ZPXa, NOP_ZPXb, NOP_ZPXc, NOP_ZPXd, NOP_ZPXe, NOP_ZPXf,
+			NOP_ABS: begin
+				if (state[4] & ~state[3])
+					page_invalid_state = page_normal;
+				else 
+					fix_page_addressor();
+				setReadMem();
+				setMemBusSource(DHm, DLm);
 			end
 			LDA_ABX, LDA_ABY,
 			LDA_ZPG, LDA_ZPX, LDA_ABS: begin
