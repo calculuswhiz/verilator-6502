@@ -23,6 +23,10 @@ Every instruction's cycle count is checked against the opcode table
 (scripts/6502_opcode_cycles.csv), including branch-taken and page-cross
 penalties, so `cycles=` is only needed to override that.
 
+Every read-modify-write on memory (ASL ROL LSR ROR INC DEC SLO RLA SRE RRA
+DCP ISC) must also write its target twice, as the NMOS 6502 does: first the
+unchanged value, then the result.
+
 The program ends when an instruction jumps to itself (e.g. `trap: jmp trap`).
 
 Don't put `:` anywhere in a comment: xa treats it as a statement separator.
@@ -50,7 +54,7 @@ ROM_DIR :: "6502-code/ROM/"
 OUT_DIR :: "./obj_dir/"
 @(private = "file")
 CYCLE_TABLE_PATH :: "./scripts/6502_opcode_cycles.csv"
-// Longest real instruction is 7 cycles; anything past this is a hang.
+// Longest real instruction is 8 cycles; anything past this is a hang.
 @(private = "file")
 MAX_INSTRUCTION_CYCLES :: 16
 @(private = "file")
@@ -83,6 +87,14 @@ Line_Expect :: struct {
 	line:   int,
 	checks: [dynamic]Check,
 	hits:   int,
+}
+
+// One cycle's memory write, and what that address held just before it
+@(private = "file")
+Bus_Write :: struct {
+	addr:   u16,
+	value:  u8,
+	before: u8,
 }
 
 @(private = "file")
@@ -159,6 +171,7 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 	counter := reset(t, top, testMap, vcdOut, true)
 
 	trapLaps := 0
+	writes: [dynamic]Bus_Write
 	for _ in 0 ..< MAX_INSTRUCTIONS {
 		pc := p.dbg_PC_out^
 		if p.dbg_sync^ != 1 {
@@ -168,7 +181,13 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 		x, y := p.dbg_X_out^, p.dbg_Y_out^
 
 		cycles := 0
+		clear(&writes)
 		for {
+			// The bus outputs now are what this cycle writes to memory
+			if p.mem_rW^ == 0 {
+				addr := p.mem_address^
+				append(&writes, Bus_Write{addr, p.mem_wData^, TestMap.readMap(testMap, addr)})
+			}
 			run_n_cycles(1, top, testMap, vcdOut, &counter, true)
 			cycles += 1
 			if p.dbg_sync^ == 1 do break
@@ -199,6 +218,7 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 			}
 		}
 		check_cycles(t, &prog, testMap, pc, nextPc, x, y, cycles, cycleOverride)
+		check_rmw_writes(t, &prog, testMap, pc, writes[:])
 		if hasExpect {
 			lineExpect.hits += 1
 			run_checks(t, &prog, top, testMap, pc, lineExpect)
@@ -562,6 +582,45 @@ check_cycles :: proc(
 			why,
 		)
 	}
+}
+
+// A read-modify-write on memory writes its target twice: the unchanged value
+// while it modifies, then the result.
+@(private = "file")
+check_rmw_writes :: proc(
+	t: ^testing.T,
+	prog: ^Asm_Program,
+	testMap: TestMap.TestMap,
+	pc: u16,
+	writes: []Bus_Write,
+) {
+	info := cycle_table[TestMap.readMap(testMap, pc)]
+	if info.mode == "imp" do return // the accumulator forms
+	switch info.mnemonic {
+	case "ASL", "ROL", "LSR", "ROR", "INC", "DEC", "SLO", "RLA", "SRE", "RRA", "DCP", "ISC":
+	case:
+		return
+	}
+
+	if len(writes) == 2 &&
+	   writes[0].addr == writes[1].addr &&
+	   writes[0].value == writes[0].before {
+		return
+	}
+
+	b := strings.builder_make(context.temp_allocator)
+	for w, i in writes {
+		if i > 0 do strings.write_string(&b, ", ")
+		fmt.sbprintf(&b, "[$%04x]=$%02x (was $%02x)", w.addr, w.value, w.before)
+	}
+	if len(writes) == 0 do strings.write_string(&b, "none")
+	fail(
+		t,
+		"%s: `%s` should write the unchanged value, then the result, to one address. Writes: %s",
+		asm_location(prog, pc),
+		source_of(prog, pc),
+		strings.to_string(b),
+	)
 }
 
 // Rows are the high nibble, columns the low nibble: `LDA abx 4*`, `CLC 2`, `KIL`.

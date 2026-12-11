@@ -294,7 +294,8 @@ module control_signal
 		1. Modify, in the opcode's own state. The group-2 op (ASL ROL LSR ROR
 		   DEC INC) runs on the operand in TL (zpg, zpx, abs, abx, aby,
 		   addressed by D) or DL ((zp,X) and (zp),Y, addressed by T). Shifts set
-		   C from the bit shifted out.
+		   C from the bit shifted out. Like the NMOS 6502, this cycle writes the
+		   unchanged operand back to memory.
 		2. Unofficial ops (SLO RLA SRE RRA DCP ISC, xxx_xx11) then combine,
 		   during the write state. The new value is on the data bus, and A gets
 		   the group-1 op of A and that value, with that op's flags. RRA's ADC
@@ -967,8 +968,11 @@ module control_signal
 			RRA_ZPG, RRA_ZPX, RRA_ABS, RRA_ABX, RRA_ABY,
 			DCP_ZPG, DCP_ZPX, DCP_ABS, DCP_ABX, DCP_ABY,
 			ISC_ZPG, ISC_ZPX, ISC_ABS, ISC_ABX, ISC_ABY: begin
-				setReadMem();
+				// Write the unchanged value back while modifying, like the
+				// NMOS 6502
+				setWriteMem();
 				setMemBusSource(DHm, DLm);
+				setDataBusSource(db_src_TLd);
 				do_group2_modify(0);
 			end
 			// UO
@@ -1004,8 +1008,10 @@ module control_signal
 			// #region UO read-modify-write, modify step
 			SLO_XID, RLA_XID, SRE_XID, RRA_XID, DCP_XID, ISC_XID,
 			SLO_IDY, RLA_IDY, SRE_IDY, RRA_IDY, DCP_IDY, ISC_IDY: begin
-				setReadMem();
+				// Write the unchanged value back while modifying
+				setWriteMem();
 				setMemBusSource(THm, TLm);
+				setDataBusSource(db_src_DLd);
 				do_group2_modify(1);
 			end
 			// #endregion
