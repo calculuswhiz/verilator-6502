@@ -96,7 +96,7 @@ generate_sverilog :: proc(parsed: [dynamic]Opcode, script_dir: string) {
 		if i > 0 {
 			strings.write_string(&sb, ",\n")
 		}
-		fmt.sbprintf(&sb, "  %v = 12'h%v", opcode.name, opcode.value)
+		fmt.sbprintf(&sb, "\t%v = 12'h%v", opcode.name, opcode.value)
 	}
 
 	strings.write_string(&sb, "\n} cpu_state;\n")

@@ -8,16 +8,16 @@ typedef enum { d, t, s, pc } addressor_t;
 
 /** Generates control signals */
 module control_signal (
-  input PFlags P_in,
+	input PFlags P_in,
 	input [7:0] IR_in,
 	input alu_flags_t alu_flags_in,
-  input ALUA_sign,
+	input ALUA_sign,
 	input [7:0] mem_data,
 
-  input cpu_state state,
+	input cpu_state state,
 
 	output logic [7:0] ctl_irvect,
-  // The P register [7:0] is: NV1B_DIZC
+	// The P register [7:0] is: NV1B_DIZC
 	output PFlags ctl_pvect,
 
 	// Control signals:
@@ -70,11 +70,11 @@ module control_signal (
 
 	output logic mem_rW,
 
-  output page_invalid_state_t page_invalid_state,
-  output logic [7:0] next_state_path
+	output page_invalid_state_t page_invalid_state,
+	output logic [7:0] next_state_path
 );
 
-  function void setWriteMem();
+	function void setWriteMem();
 		mem_rW = 0;
 		memd_en = 0;
 	endfunction
@@ -86,11 +86,11 @@ module control_signal (
 
 	// Flag setting functions:
 	function void mask_alu_p(alu_flags_t mask);
-    if (mask.N) ctl_pvect.N = alu_flags_in.N;
-    if (mask.V) ctl_pvect.V = alu_flags_in.V;
-    if (mask.Z) ctl_pvect.Z = alu_flags_in.Z;
-    if (mask.C) ctl_pvect.C = alu_flags_in.C;
-    P_ld = 1;
+		if (mask.N) ctl_pvect.N = alu_flags_in.N;
+		if (mask.V) ctl_pvect.V = alu_flags_in.V;
+		if (mask.Z) ctl_pvect.Z = alu_flags_in.Z;
+		if (mask.C) ctl_pvect.C = alu_flags_in.C;
+		P_ld = 1;
 	endfunction
 
 	// If page crossed, fix page D
@@ -366,7 +366,7 @@ module control_signal (
 		setDataBusSource(db_src_ALUd);
 	endfunction
 
-  always @ (state, P_in, alu_flags_in, IR_in, mem_data) begin
+	always @ (state, P_in, alu_flags_in, IR_in, mem_data) begin
 		/* Default output assignments */
 		ctl_pvect = P_in;
 		ctl_irvect = 8'h00;
