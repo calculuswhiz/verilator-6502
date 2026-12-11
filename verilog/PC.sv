@@ -28,7 +28,7 @@ module PC
 	/* verilator lint_on PROCASSINIT */
 
 	always_ff @(posedge clk) begin
-		if (~reset_n)
+		priority if (~reset_n)
 			data <= RESET_VECTOR;
 		else if (L_inc)
 			data <= data + 1'b1;

@@ -51,8 +51,7 @@ package cpu_pkg;
 	typedef enum logic [1:0] {
 		page_normal = 0,
 		page_inc = 1,
-		page_dec = 2,
-		page_undefined = 3
+		page_dec = 2
 	} page_invalid_state_t;
 
 endpackage

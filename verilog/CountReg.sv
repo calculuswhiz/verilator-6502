@@ -27,7 +27,7 @@ module CountReg
 	word_t data;
 
 	always_ff @(posedge clk) begin
-		if (~H_rst_n) begin 
+		priority if (~H_rst_n) begin 
 			data.h <= 8'h00;
 			// Allow loading L if desired.
 			data.l <= load_l ? reg_in.l : data.l;

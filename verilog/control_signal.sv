@@ -96,15 +96,13 @@ module control_signal
 
 	// If page crossed, fix page D
 	function void fix_page_addressor();
-		case (page_invalid_state)
+		unique case (page_invalid_state)
 			page_normal:
 				/* None */;
 			page_inc:
 				DH_inc = 1;
 			page_dec:
 				DH_dec = 1;
-			default:
-				$error("Bad page_invalid_state in %s", state.name());
 		endcase
 	endfunction
 
@@ -150,7 +148,7 @@ module control_signal
 	endfunction
 
 	function void setDataBusSource(data_bus_source_t source);
-		case (source)
+		unique case (source)
 			db_src_X: X_en = 1;
 			db_src_Y: Y_en = 1;
 			db_src_Sd: Sd_en = 1;
@@ -164,26 +162,22 @@ module control_signal
 			db_src_THd: THd_en = 1;
 			db_src_Pd: Pd_en = 1;
 			db_src_memd: memd_en = 1;
-			default: 
-				$error("Not a source %d", source);
 		endcase
 	endfunction
 
 	function void setMemBusSource(
 		membus_h_source_t source_h,
 		membus_l_source_t source_l);
-		case (source_h)
+		unique case (source_h)
 			NONE_h: ;
 			Spagem: Spagem_en = 1;
 			PCHm: PCHm_en = 1;
 			DHm: DHm_en = 1;
 			THm: THm_en = 1;
 			IRQH: IRQH_en = 1;
-			default: 
-				$error("Not a source %d", source_h);
 		endcase
 
-		case (source_l)
+		unique case (source_l)
 			NONE_l: ;
 			Sm: Sm_en = 1;
 			ALUm: ALUm_en = 1;
@@ -191,8 +185,6 @@ module control_signal
 			DLm: DLm_en = 1;
 			TLm: TLm_en = 1;
 			IRQL: IRQL_en = 1;
-			default: 
-				$error("Not a source %d", source_l);
 		endcase
 	endfunction
 
@@ -552,15 +544,13 @@ module control_signal
 				IR_ld = 1;
 				setReadMem();
 				setMemBusSource(PCHm, PCLm);
-				case (page_invalid_state)
+				unique case (page_invalid_state)
 					page_normal:
 						PCL_inc = 1;
 					page_inc:
 						PCH_inc = 1;
 					page_dec:
 						PCH_dec = 1;
-					default:
-						$display("Error in branch taken.");
 				endcase
 			end
 			BRK_IMP_1: begin

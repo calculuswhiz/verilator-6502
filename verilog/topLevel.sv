@@ -185,7 +185,7 @@ module topLevel
 	// #region ALU
 
 	always_comb begin
-		case (ALU_Amux_sel)
+		unique case (ALU_Amux_sel)
 			aluSel_a_A: 
 				ALU_Amux_out = A_out;
 			aluSel_a_X: 
@@ -200,13 +200,13 @@ module topLevel
 				ALU_Amux_out = A_out & X_out;
 			aluSel_a_1: 
 				ALU_Amux_out = 8'h1;
-			default: 
+			aluSel_a_TL: 
 				ALU_Amux_out = T_out.l;
 		endcase
 	end
 
 	always_comb begin
-		case (ALU_Bmux_sel)
+		unique case (ALU_Bmux_sel)
 			aluSel_b_A: 
 				ALU_Bmux_out = A_out;
 			aluSel_b_X: 
@@ -221,7 +221,7 @@ module topLevel
 				ALU_Bmux_out = PC_out.l;
 			aluSel_b_1: 
 				ALU_Bmux_out = 8'h1;
-			default: 
+			aluSel_b_TL: 
 				ALU_Bmux_out = T_out.l;
 		endcase
 	end
