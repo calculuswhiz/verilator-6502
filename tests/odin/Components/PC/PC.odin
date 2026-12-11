@@ -3,46 +3,11 @@ package PC
 import "../../LibVerilator/VerilatedContext"
 import "core:testing"
 
-foreign import MyVPC {"../../../../obj_dir/VPC.binding.a", "../../../../obj_dir/libVPC.a"}
-
-VPC :: distinct rawptr
-
-@(default_calling_convention = "c")
-foreign MyVPC {
-	@(link_name = "VPC_create")
-	create :: proc() -> VPC ---
-	@(link_name = "VPC_destroy")
-	destroy :: proc(instance: VPC) ---
-	@(link_name = "VPC_eval")
-	eval :: proc(instance: VPC) ---
-
-	@(link_name = "VPC_get_state")
-	get_state :: proc(instance: VPC) -> u16 ---
-
-	@(link_name = "VPC_get_clk")
-	get_clk :: proc(instance: VPC) -> u8 ---
-	@(link_name = "VPC_set_clk")
-	set_clk :: proc(instance: VPC, value: u8) ---
-	@(link_name = "VPC_set_load_pc_l")
-	set_load_pc_l :: proc(instance: VPC, value: u8) ---
-	@(link_name = "VPC_set_load_pc_h")
-	set_load_pc_h :: proc(instance: VPC, value: u8) ---
-	@(link_name = "VPC_set_L_inc")
-	set_L_inc :: proc(instance: VPC, value: u8) ---
-	@(link_name = "VPC_set_H_inc")
-	set_H_inc :: proc(instance: VPC, value: u8) ---
-	@(link_name = "VPC_set_H_dec")
-	set_H_dec :: proc(instance: VPC, value: u8) ---
-	@(link_name = "VPC_set_reset_n")
-	set_reset_n :: proc(instance: VPC, value: u8) ---
-	@(link_name = "VPC_set_PC_in")
-	set_PC_in :: proc(instance: VPC, value: u16) ---
-}
-
 cycle_clock :: proc(reg: VPC) {
-	set_clk(reg, 1 - get_clk(reg))
+	p := ports(reg)
+	p.clk^ = 1 - p.clk^
 	eval(reg)
-	set_clk(reg, 1 - get_clk(reg))
+	p.clk^ = 1 - p.clk^
 	eval(reg)
 }
 
@@ -54,67 +19,59 @@ test :: proc(t: ^testing.T) {
 	reg := create()
 	defer destroy(reg)
 
-	regState: u16
+	p := ports(reg)
 
-	set_clk(reg, 0)
-	set_load_pc_h(reg, 0)
-	set_load_pc_l(reg, 0)
-	set_L_inc(reg, 0)
-	set_H_inc(reg, 0)
-	set_H_dec(reg, 0)
-	set_reset_n(reg, 1)
+	p.clk^ = 0
+	p.load_pc_h^ = 0
+	p.load_pc_l^ = 0
+	p.L_inc^ = 0
+	p.H_inc^ = 0
+	p.H_dec^ = 0
+	p.reset_n^ = 1
 	eval(reg)
-	regState = get_state(reg)
 	// Note: init value is 0, reset value is 0xfffc
-	testing.expect_value(t, regState, 0x0000)
+	testing.expect_value(t, p.PC_out^, 0x0000)
 
-	set_reset_n(reg, 0)
+	p.reset_n^ = 0
 	cycle_clock(reg)
-	regState = get_state(reg)
-	testing.expect_value(t, regState, 0xfffc)
+	testing.expect_value(t, p.PC_out^, 0xfffc)
 
 	// Load L
-	set_reset_n(reg, 1)
-	set_load_pc_l(reg, 1)
-	set_PC_in(reg, 0x0034)
+	p.reset_n^ = 1
+	p.load_pc_l^ = 1
+	p.PC_in^ = 0x0034
 	cycle_clock(reg)
-	regState = get_state(reg)
-	testing.expect_value(t, regState, 0xff34)
-	set_load_pc_l(reg, 0)
-	set_PC_in(reg, 0)
+	testing.expect_value(t, p.PC_out^, 0xff34)
+	p.load_pc_l^ = 0
+	p.PC_in^ = 0
 
 	// Load H
-	set_load_pc_h(reg, 1)
-	set_PC_in(reg, 0x1200)
+	p.load_pc_h^ = 1
+	p.PC_in^ = 0x1200
 	cycle_clock(reg)
-	regState = get_state(reg)
-	testing.expect_value(t, regState, 0x1234)
-	set_load_pc_h(reg, 0)
+	testing.expect_value(t, p.PC_out^, 0x1234)
+	p.load_pc_h^ = 0
 
 	// Increment L
-	set_L_inc(reg, 1)
+	p.L_inc^ = 1
 	cycle_clock(reg)
-	regState = get_state(reg)
-	testing.expect_value(t, regState, 0x1235)
-	set_L_inc(reg, 0)
+	testing.expect_value(t, p.PC_out^, 0x1235)
+	p.L_inc^ = 0
 
 	// Increment H
-	set_H_inc(reg, 1)
+	p.H_inc^ = 1
 	cycle_clock(reg)
-	regState = get_state(reg)
-	testing.expect_value(t, regState, 0x1335)
-	set_H_inc(reg, 0)
+	testing.expect_value(t, p.PC_out^, 0x1335)
+	p.H_inc^ = 0
 
 	// Decrement H
-	set_H_dec(reg, 1)
+	p.H_dec^ = 1
 	cycle_clock(reg)
-	regState = get_state(reg)
-	testing.expect_value(t, regState, 0x1235)
-	set_H_dec(reg, 0)
+	testing.expect_value(t, p.PC_out^, 0x1235)
+	p.H_dec^ = 0
 
 	// Reset H
-	set_reset_n(reg, 0)
+	p.reset_n^ = 0
 	cycle_clock(reg)
-	regState = get_state(reg)
-	testing.expect_value(t, regState, 0xfffc)
+	testing.expect_value(t, p.PC_out^, 0xfffc)
 }

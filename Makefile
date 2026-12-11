@@ -72,36 +72,21 @@ $(MODEL_TARGETS): ./obj_dir/lib%.a:
 		-o ./obj_dir/VerilatorStatic.binding.o
 	ar rcs ./obj_dir/VerilatorStatic.binding.a ./obj_dir/VerilatorStatic.binding.o
 
-./obj_dir/VALU.binding.a: ./tests/bindings/ALU.binding.cpp
-	clang++ -fPIC -c ./tests/bindings/ALU.binding.cpp \
+# Writes a model's C bindings and matching Odin declarations from its header
+# (port list included), so neither side is kept in sync by hand.
+GEN_BINDINGS = ./obj_dir/generateBindings
+$(GEN_BINDINGS): ./scripts/generateBindings.odin
+	odin build ./scripts/generateBindings.odin -file -out:$@
+
+BINDING_TARGETS = $(MODULES:%=./obj_dir/V%.binding.a)
+$(BINDING_TARGETS): ./obj_dir/V%.binding.a: ./obj_dir/V%.h $(GEN_BINDINGS)
+	$(GEN_BINDINGS) $* ./obj_dir/V$*.h ./obj_dir/V$*.binding.cpp \
+		./tests/odin/Components/$*/bindings.generated.odin $*
+	clang++ -fPIC -c ./obj_dir/V$*.binding.cpp \
 		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
 		-I./obj_dir \
-		-o ./obj_dir/VALU.binding.o
-	ar rcs ./obj_dir/VALU.binding.a ./obj_dir/VALU.binding.o
-./obj_dir/VCountReg.binding.a: ./tests/bindings/CountReg.binding.cpp
-	clang++ -fPIC -c ./tests/bindings/CountReg.binding.cpp \
-		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
-		-I./obj_dir \
-		-o ./obj_dir/VCountReg.binding.o
-	ar rcs ./obj_dir/VCountReg.binding.a ./obj_dir/VCountReg.binding.o
-./obj_dir/VPC.binding.a: ./tests/bindings/PC.binding.cpp
-	clang++ -fPIC -c ./tests/bindings/PC.binding.cpp \
-		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
-		-I./obj_dir \
-		-o ./obj_dir/VPC.binding.o
-	ar rcs ./obj_dir/VPC.binding.a ./obj_dir/VPC.binding.o
-./obj_dir/VSPReg.binding.a: ./tests/bindings/SPReg.binding.cpp
-	clang++ -fPIC -c ./tests/bindings/SPReg.binding.cpp \
-		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
-		-I./obj_dir \
-		-o ./obj_dir/VSPReg.binding.o
-	ar rcs ./obj_dir/VSPReg.binding.a ./obj_dir/VSPReg.binding.o
-./obj_dir/VtopLevel.binding.a: ./tests/bindings/topLevel.binding.cpp
-	clang++ -fPIC -c ./tests/bindings/topLevel.binding.cpp \
-		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
-		-I./obj_dir \
-		-o ./obj_dir/VtopLevel.binding.o
-	ar rcs ./obj_dir/VtopLevel.binding.a ./obj_dir/VtopLevel.binding.o
+		-o ./obj_dir/V$*.binding.o
+	ar rcs $@ ./obj_dir/V$*.binding.o
 
 assemble: $(ASM_PROGS)
 
