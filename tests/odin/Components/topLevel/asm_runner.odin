@@ -149,6 +149,7 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 
 	top := create()
 	defer destroy(top)
+	p := ports(top)
 
 	vcdOut := VerilatedVcdC.VerilatedVcd_create()
 	trace(top, vcdOut, 99)
@@ -159,18 +160,18 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 
 	trapLaps := 0
 	for _ in 0 ..< MAX_INSTRUCTIONS {
-		pc := get_dbg_PC_out(top)
-		if get_dbg_sync(top) != 1 {
+		pc := p.dbg_PC_out^
+		if p.dbg_sync^ != 1 {
 			fail(t, "%s: not at an opcode fetch (PC=$%04x)", asm_location(&prog, pc), pc)
 			return
 		}
-		x, y := get_dbg_X_out(top), get_dbg_Y_out(top)
+		x, y := p.dbg_X_out^, p.dbg_Y_out^
 
 		cycles := 0
 		for {
 			run_n_cycles(1, top, testMap, vcdOut, &counter, true)
 			cycles += 1
-			if get_dbg_sync(top) == 1 do break
+			if p.dbg_sync^ == 1 do break
 			if cycles >= MAX_INSTRUCTION_CYCLES {
 				fail(
 					t,
@@ -178,13 +179,13 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 					asm_location(&prog, pc),
 					source_of(&prog, pc),
 					cycles,
-					get_dbg_state_out(top),
+					p.dbg_state_out^,
 				)
 				return
 			}
 		}
 
-		nextPc := get_dbg_PC_out(top)
+		nextPc := p.dbg_PC_out^
 		lineExpect: ^Line_Expect
 		hasExpect := false
 		if line, ok := prog.addr_to_line[pc]; ok {
@@ -453,6 +454,7 @@ run_checks :: proc(
 	pc: u16,
 	e: ^Line_Expect,
 ) {
+	p := ports(top)
 	for c in e.checks {
 		name, expected, actual: string
 		switch c.kind {
@@ -460,24 +462,24 @@ run_checks :: proc(
 			got: u8
 			#partial switch c.kind {
 			case .A:
-				got = get_dbg_A_out(top)
+				got = p.dbg_A_out^
 			case .X:
-				got = get_dbg_X_out(top)
+				got = p.dbg_X_out^
 			case .Y:
-				got = get_dbg_Y_out(top)
+				got = p.dbg_Y_out^
 			case .S:
-				got = get_dbg_S_out(top)
+				got = p.dbg_S_out^
 			}
 			if int(got) == c.value do continue
 			name = fmt.tprint(c.kind)
 			expected, actual = fmt.tprintf("$%02x", c.value), fmt.tprintf("$%02x", got)
 		case .P:
-			got := get_dbg_P_out(top)
+			got := p.dbg_P_out^
 			if int(got) == c.value do continue
 			name = "P"
 			expected, actual = format_flags(u8(c.value)), format_flags(got)
 		case .PC:
-			got := get_dbg_PC_out(top)
+			got := p.dbg_PC_out^
 			if int(got) == c.value do continue
 			name = "PC"
 			expected, actual = fmt.tprintf("$%04x", c.value), fmt.tprintf("$%04x", got)
