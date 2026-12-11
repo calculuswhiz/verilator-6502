@@ -8,21 +8,18 @@ module SPReg (
 	input load,
 	input inc,
 	input dec,
-	input rst_n,  // Asynchronous reset active low
 	input [7:0] in,
 
 	output [7:0] out
 );
 
-// Power-on value, before any reset
+// Power-on value. Reset doesn't change S, as on the 6502.
 /* verilator lint_off PROCASSINIT */
 logic [7:0] data = 8'h00;
 /* verilator lint_on PROCASSINIT */
 
-always_ff @(posedge clk or negedge rst_n) begin 
-	if(~rst_n)
-		data <= 0;
-	else if(inc)
+always_ff @(posedge clk) begin
+	if(inc)
 		data <= data + 1'b1;
 	else if(dec)
 		data <= data - 1'b1;

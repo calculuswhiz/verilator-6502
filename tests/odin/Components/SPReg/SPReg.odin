@@ -26,7 +26,6 @@ test_SPReg :: proc(t: ^testing.T) {
 	p.load^ = 0
 	p.inc^ = 0
 	p.dec^ = 0
-	p.rst_n^ = 1
 	p.in_^ = 0
 	eval(reg)
 	testing.expect_value(t, p.out^, 0)
@@ -48,8 +47,4 @@ test_SPReg :: proc(t: ^testing.T) {
 	cycle_clock(reg)
 	testing.expect_value(t, p.out^, 42)
 	p.dec^ = 0
-
-	p.rst_n^ = 0
-	cycle_clock(reg)
-	testing.expect_value(t, p.out^, 0)
 }

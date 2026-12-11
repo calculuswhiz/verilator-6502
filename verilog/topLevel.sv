@@ -174,7 +174,6 @@ module topLevel
 		.load(S_ld),
 		.inc(S_inc),
 		.dec(S_dec),
-		.rst_n(1'b1),
 		.in(Smux_out),
 		.out(S_out)
 	);

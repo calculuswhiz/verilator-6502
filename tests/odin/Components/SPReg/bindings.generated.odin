@@ -10,13 +10,12 @@ VSPReg :: distinct rawptr
 
 // Pointers to every port of the model. Valid until destroy().
 VSPReg_Ports :: struct {
-	clk:   ^u8, // input [0:0]
-	load:  ^u8, // input [0:0]
-	inc:   ^u8, // input [0:0]
-	dec:   ^u8, // input [0:0]
-	rst_n: ^u8, // input [0:0]
-	in_:   ^u8, // input [7:0]
-	out:   ^u8, // output [7:0]
+	clk:  ^u8, // input [0:0]
+	load: ^u8, // input [0:0]
+	inc:  ^u8, // input [0:0]
+	dec:  ^u8, // input [0:0]
+	in_:  ^u8, // input [7:0]
+	out:  ^u8, // output [7:0]
 }
 
 @(default_calling_convention = "c", link_prefix = "VSPReg_")
