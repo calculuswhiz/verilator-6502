@@ -23,23 +23,20 @@ module ALU
 	// picks which to use:
 	// - alu_adc also subtracts (with b_invert), and does INC, DEC, ASL and ROL.
 	// - alu_ror also does LSR.
-	// - The unofficial combined ops (alu_slo to alu_arr) take the accumulator
-	//   as a and the memory value as b.
+	// - alu_alr and alu_arr take the accumulator as a and the memory value as
+	//   b, and shift a AND b.
+	// The unofficial read-modify-write ops (SLO, RLA, ...) need nothing
+	// special: control runs the shift and the group-1 op in separate cycles.
 	// - alu_pas, and any unused code, passes a through.
 
 	wire [8:0] b_prime = {1'b0, (b_invert ? ~b : b)};
+	// Part of the control -> ALU -> flags -> control loop, like result below
+	/* verilator lint_off UNOPTFLAT */
 	logic [8:0] b_2_prime;
+	/* verilator lint_on UNOPTFLAT */
 
 	always_comb begin
 		case (operation)
-			alu_slo:
-				b_2_prime = {b_prime[7:0], 1'b0};
-			alu_rla:
-				b_2_prime = {b_prime[7:0], carryIn};
-			alu_sre:
-				b_2_prime = {b_prime[0], 1'b0, b_prime[7:1]};
-			alu_rra:
-				b_2_prime = {b_prime[0], carryIn, b_prime[7:1]};
 			alu_alr, alu_arr:
 				b_2_prime = 9'(a) & b_prime;
 			default:
@@ -53,14 +50,14 @@ module ALU
 	/* verilator lint_off UNOPTFLAT */
 	always_comb begin
 		case (operation)
-			alu_adc, alu_rra:
+			alu_adc:
 				result = 9'(a) + b_2_prime + 9'(carryIn);
-			alu_eor, alu_sre:
+			alu_eor:
 				result = 9'(a) ^ b_2_prime;
-			alu_ora, alu_slo:
+			alu_ora:
 				result = 9'(a) | b_2_prime;
-			alu_and, alu_rla:
-				result = {1'b1, a} & b_2_prime;
+			alu_and:
+				result = 9'(a) & b_2_prime;
 			alu_ror, alu_alr, alu_arr:
 				result = {b_2_prime[0], carryIn, b_2_prime[7:1]};
 			default:

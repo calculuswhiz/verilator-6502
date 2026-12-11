@@ -31,18 +31,10 @@ package cpu_pkg;
 		// Rotate right
 		alu_ror = 4'h4,
 		// For unofficial ops
-		// ASL + ORA
-		alu_slo = 4'h5,
-		// ROL + AND
-		alu_rla = 4'h6,
-		// LSR + EOR
-		alu_sre = 4'h7,
-		// ROR + ADC
-		alu_rra = 4'h8,
 		// AND + LSR
-		alu_alr = 4'h9,
+		alu_alr = 4'h5,
 		// AND + ROR, with C = bit 6 and V = bit 6 XOR bit 5 of the result
-		alu_arr = 4'ha,
+		alu_arr = 4'h6,
 		// Pass input A
 		alu_pas = 4'hf
 	} aluop_t;

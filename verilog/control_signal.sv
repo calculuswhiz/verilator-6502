@@ -63,9 +63,9 @@ module control_signal
 	/* verilator lint_off UNOPTFLAT */
 	output aluop_t aluop,
 	output logic b_invert,
-	/* verilator lint_on UNOPTFLAT */
 	// Selectively decide whether to send these flags to the ALU
 	output logic C_ctl,
+	/* verilator lint_on UNOPTFLAT */
 
 	output logic mem_rW,
 
