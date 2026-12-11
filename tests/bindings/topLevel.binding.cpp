@@ -91,6 +91,10 @@ uint16_t VtopLevel_get_dbg_PC_out(VtopLevel_Handle *handle) {
 uint16_t VtopLevel_get_dbg_state_out(VtopLevel_Handle *handle) {
   return reinterpret_cast<VtopLevel *>(handle)->dbg_state_out;
 }
+
+uint8_t VtopLevel_get_dbg_sync(VtopLevel_Handle *handle) {
+  return reinterpret_cast<VtopLevel *>(handle)->dbg_sync;
+}
 }
 
 // Seems to be required for verilator or the runtime will error out

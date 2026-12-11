@@ -4,25 +4,18 @@
 
 ; 8000-fff9
 start_program_ROM:
-  ; Initialize SP
-  ; 2 cycles
   ldx #$ff
-  ; 2 cycles
-  txs 
+  txs               ; expect S=$ff
 
-  ; 2 cyc
   lda #$ff
   ; Pushes
-  ; 3 cyc
-  pha
-  php
-  ; 2 cyc
-  tsx
-  
+  pha               ; expect [$01ff]=$ff
+  php               ; expect [$01fe]=$a0
+  tsx               ; expect X=$fd
+
   ; Pulls
-  ; 4 cyc each
-  pla
-  plp
+  pla               ; expect A=$a0
+  plp               ; expect P=$ff S=$ff
 
 trap: jmp trap
 

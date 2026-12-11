@@ -3,87 +3,63 @@
 ; 8000-fff9
 start_program_ROM:
 
-  ; Test absolute loading: 
-  ; 4 cycles each
-  ; Expect register to either be 0 or $80 with respective flag set
-  lda zero
-  lda negative
+  ; Absolute loads
+  lda zero          ; expect A=$00 P=Z
+  lda negative      ; expect A=$80 P=N
 
-  ldx zero
-  ldx negative
-  
-  ldy zero
-  ldy negative
-  
-  ; Test immediate loading:
-  ; Expect register to either be 0 or $80 with respective flag set
-  ; 2 cycles each
-  lda #$0
-  lda #$80
-  ldx #0
-  ldx #$80
-  ldy #0
-  ldy #$80
-  
-  ; Test zero page storage
-  ; Setup 6 cycles
+  ldx zero          ; expect X=$00 P=Z
+  ldx negative      ; expect X=$80 P=N
+
+  ldy zero          ; expect Y=$00 P=Z
+  ldy negative      ; expect Y=$80 P=N
+
+  ; Immediate loads
+  lda #$0           ; expect A=$00 P=Z
+  lda #$80          ; expect A=$80 P=N
+  ldx #0            ; expect X=$00 P=Z
+  ldx #$80          ; expect X=$80 P=N
+  ldy #0            ; expect Y=$00 P=Z
+  ldy #$80          ; expect Y=$80 P=N
+
+  ; Zero page stores
   lda #1
   ldx #2
   ldy #3
-  ; 3 cycles each
-  ; Expect $010203 starting at $00
-  sta $00
-  stx $01
-  sty $02
+  sta $00           ; expect [$00]=$01
+  stx $01           ; expect [$01]=$02
+  sty $02           ; expect [$02]=$03
 
-  ; Test zero page Loads
-  ; Rotate $02, $03, $01 into A, X, Y
-  ; 3 cycles each
-  lda $01
-  ldx $02
-  ldy $00
+  ; Zero page loads, rotating $02, $03, $01 into A, X, Y
+  lda $01           ; expect A=$02
+  ldx $02           ; expect X=$03
+  ldy $00           ; expect Y=$01
 
-  ; Test absolute storage
-  ; 4 cycles each
-  ; Expect $02 $03 $01 starting at $200
-  sta program_RAM
-  stx program_RAM + 1
-  sty program_RAM + 2
+  ; Absolute stores
+  sta program_RAM       ; expect [$0200]=$02
+  stx program_RAM + 1   ; expect [$0201]=$03
+  sty program_RAM + 2   ; expect [$0202]=$01
 
-  ; Test ZP indexed loads
-  ; Reset for test, total 6 cycles
+  ; Zero page indexed loads
   lda #0
   ldx #0
   ldy #0
-  ; Expect $01, 4 cycles
-  lda $00,X
-  ; Expect $01, 4 cycles
-  ldy $00,X
-  ; 2 cycles new index. 3 is uninitialized, so assume 0
+  lda $00,X         ; expect A=$01
+  ldy $00,X         ; expect Y=$01
+  ; $03 is uninitialized, so assume 0
   ldx #$03
-  ; Expect $00, 4 cycles
-  lda $00,X
-  ; Expect $00, 4 cycles
-  ldy $00,X
-  ; Expect $01 (Y points to 0 now), 4 cycles
-  ldx $00,Y
-  ; 2 cycles new index
+  lda $00,X         ; expect A=$00 P=Z
+  ldy $00,X         ; expect Y=$00 P=Z
+  ldx $00,Y         ; expect X=$01 P=- ; Y points to 0 now
   ldy #$03
-  ; Expect $00, 4 cycles
-  ldx $00,Y
+  ldx $00,Y         ; expect X=$00 P=Z
 
-  ; Test absolute-indexed
-  ; Setup, 2 cycles
+  ; Absolute indexed
   ldx #02
-  ; Expect M[$0202]=$01, 4 cycles
-  lda $0200,X
-  ; Test page crossing
-  ; Expect M[$0201]=$03, 5 cycles
-  lda $01ff,X
+  lda $0200,X       ; expect A=$01 ; M[$0202]
+  lda $01ff,X       ; expect A=$03 ; M[$0201], crosses a page
 
-  ; Test indexed indirect (d, x)
-  ; Setup
-  ; Store reset vector's high address at 0 page, 3 lda (2) + 2 sta (3) = 12 cycles
+  ; Indexed indirect (d, x)
+  ; Point $00 at $fffd, the reset vector's high byte
   lda #$fd
   sta $00
   lda #$ff
@@ -94,10 +70,9 @@ start_program_ROM:
       {PEEK(arg + X + 1), PEEK(arg + X)}
     )
   */
-  ; Expect $8000 in A, 6 cycles
-  lda ($00, X)
+  lda ($00, X)      ; expect A=$80
 
-  ; Test indirect indexed (d),y
+  ; Indirect indexed (d),y
   lda #00
   ldy #00
   /*
@@ -105,13 +80,10 @@ start_program_ROM:
       PEEK({arg + 1, arg}) + Y
     )
   */
-  ; Expect $80, 5 cycles
-  lda ($00), Y
-  ; New index, 4 cycles
+  lda ($00), Y      ; expect A=$80
   lda #00
   ldy #03
-  ; Expect $fd, 6 cycles (page cross)
-  lda ($00), Y
+  lda ($00), Y      ; expect A=$fd ; crosses a page
 
 trap:
   jmp trap

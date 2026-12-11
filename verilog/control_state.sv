@@ -14,10 +14,24 @@ module control_state (
   input logic [7:0] next_state_path,
   input [7:0] mem_data,
 
-  output cpu_state state
+  output cpu_state state,
+  // High during opcode-fetch cycles (like the 6502's SYNC pin). Debug only.
+  output logic sync
 );
 
   cpu_state next_state;
+
+  // Uses IR's branch opcode bits against P. Only meaningful in branch states.
+  wire branch_taken =
+    (IR_in[7] & ~IR_in[6] & ~(IR_in[5] ^ P_in.C))
+    | (IR_in[7] & IR_in[6] & ~(IR_in[5] ^ P_in.Z))
+    | (~IR_in[7] & IR_in[6] & ~(IR_in[5] ^ P_in.V))
+    | (~IR_in[7] & ~IR_in[6] & ~(IR_in[5] ^ P_in.N));
+
+  // Opcode is fetched in these cases (mirrors the decode branch below).
+  assign sync = state == fetch
+    | (state == BRANCH_CHECK & ~branch_taken)
+    | (state == BRANCH_TAKEN & page_invalid_state == page_normal);
 
   always @(negedge clk) begin
 		let ir_opcode = (cpu_state)'({4'h0, IR_in});
@@ -90,11 +104,6 @@ module control_state (
 					next_state <= fetch;
 				end
 				else begin
-					let branch_taken =
-						(IR_in[7] & ~IR_in[6] & ~(IR_in[5] ^ P_in.C))
-						| (IR_in[7] & IR_in[6] & ~(IR_in[5] ^ P_in.Z))
-						| (~IR_in[7] & IR_in[6] & ~(IR_in[5] ^ P_in.V))
-						| (~IR_in[7] & ~IR_in[6] & ~(IR_in[5] ^ P_in.N));
 					if (state == BRANCH_CHECK & branch_taken)
 						next_state <= BRANCH_TAKEN;
 					else begin

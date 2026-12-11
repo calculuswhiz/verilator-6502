@@ -31,7 +31,7 @@ module control_signal (
 	output logic TLd_en, TLm_en, THd_en, THm_en,
 	output logic Pd_en, IR_en,
 	output logic ALUd_en, ALUm_en,
-	output logic xferu_en, xferd_en,
+	output logic memd_en,
 	output logic IRQH_en, IRQL_en,
 
 	// Load:
@@ -75,14 +75,12 @@ module control_signal (
 
   function void setWriteMem();
 		mem_rW = 0;
-		xferu_en = 1;
-		xferd_en = 0;
+		memd_en = 0;
 	endfunction
 
 	function void setReadMem();
 		mem_rW = 1;
-		xferu_en = 0;
-		xferd_en = 1;
+		memd_en = 1;
 	endfunction;
 
 	// Flag setting functions:
@@ -153,7 +151,7 @@ module control_signal (
 			db_src_TLd: TLd_en = 1;
 			db_src_THd: THd_en = 1;
 			db_src_Pd: Pd_en = 1;
-			db_src_xferd: xferd_en = 1;
+			db_src_memd: memd_en = 1;
 			default: 
 				$error("Not a source %d", source);
 		endcase
@@ -303,7 +301,7 @@ module control_signal (
 		IR_en = 0;
 		ALUd_en = 0; ALUm_en = 0;
 		IRQH_en = 0; IRQL_en = 0;
-		xferd_en = 0;
+		memd_en = 0;
 
 		// Load:
 		X_ld = 0;
@@ -329,7 +327,7 @@ module control_signal (
 		DLmux_sel = dlSel_data_bus; DHmux_sel = dhSel_data_bus;
 		TLmux_sel = tlSel_data_bus;
 		Pmux_sel = pSel_ctl_pvect;
-		IRmux_sel = irSel_xfer_bus;
+		IRmux_sel = irSel_data_bus;
 		IRQLmux_sel = irqlSel_fe;
 
 		// Some stack instructions need to use IR_in.
@@ -1146,17 +1144,10 @@ module control_signal (
 		endcase
 
 		data_enable_check: begin
-			let num_data_enabled = X_en + Y_en + Sd_en + ALUd_en + A_en + PCLd_en + PCHd_en + DLd_en + DHd_en + TLd_en + THd_en + Pd_en + xferd_en;
-			let vector_data_enabled = {X_en, Y_en, Sd_en, ALUd_en, A_en, PCLd_en, PCHd_en, DLd_en, DHd_en, TLd_en, THd_en, Pd_en, xferd_en};
+			let num_data_enabled = X_en + Y_en + Sd_en + ALUd_en + A_en + PCLd_en + PCHd_en + DLd_en + DHd_en + TLd_en + THd_en + Pd_en + IR_en + memd_en;
+			let vector_data_enabled = {X_en, Y_en, Sd_en, ALUd_en, A_en, PCLd_en, PCHd_en, DLd_en, DHd_en, TLd_en, THd_en, Pd_en, IR_en, memd_en};
 			assert (num_data_enabled <= 1)
 			else $warning("Conflicting data enable signals %b, %s", vector_data_enabled, state);
-		end
-
-		xfer_enable_check: begin
-			let num_xfer_enable = mem_rW + IR_en + xferu_en;
-			let vector_xfer_enable = {mem_rW, IR_en, xferu_en};
-			assert (num_xfer_enable <= 1)
-			else $warning("Conflicting xfer bus signals %b, %s", vector_xfer_enable, state);
 		end
 
 		membus_h_enable: begin

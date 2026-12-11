@@ -1580,37 +1580,10 @@
        inkscape:connector-curvature="0"
        sodipodi:nodetypes="cccc" />
     <path
-       style="fill:none;fill-rule:evenodd;stroke:#ff8800;stroke-width:1.347;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-       d="m 802.55737,215.01528 0,-154.187333"
-       id="path4400-1-2-6"
-       inkscape:connector-curvature="0" />
-    <text
-       xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:7.5px;line-height:125%;font-family:monospace;-inkscape-font-specification:monospace;text-align:start;letter-spacing:0px;word-spacing:0px;writing-mode:lr-tb;text-anchor:start;fill:#000000;fill-opacity:1;stroke:none;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
-       x="763.40466"
-       y="135.91043"
-       id="text5402-0"
-       sodipodi:linespacing="125%"><tspan
-         sodipodi:role="line"
-         id="tspan5404-7"
-         x="763.40466"
-         y="135.91043">xferu_en</tspan></text>
-    <path
-       style="fill:none;fill-rule:evenodd;stroke:#ff8800;stroke-width:1.347;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-       d="m 827.96072,214.76274 0,-154.18733"
+       style="fill:none;fill-rule:evenodd;stroke:#800000;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
+       d="m 827.96072,214.76274 0,-153.86933"
        id="path4400-1-2-6-3"
        inkscape:connector-curvature="0" />
-    <text
-       xml:space="preserve"
-       style="font-style:normal;font-variant:normal;font-weight:normal;font-stretch:normal;font-size:7.5px;line-height:125%;font-family:monospace;-inkscape-font-specification:monospace;text-align:start;letter-spacing:0px;word-spacing:0px;writing-mode:lr-tb;text-anchor:start;fill:#000000;fill-opacity:1;stroke:none;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1"
-       x="831.1839"
-       y="137.02162"
-       id="text5402-0-6"
-       sodipodi:linespacing="125%"><tspan
-         sodipodi:role="line"
-         id="tspan5404-7-7"
-         x="831.1839"
-         y="137.02162">xferd_en</tspan></text>
     <path
        style="fill:none;fill-rule:evenodd;stroke:#ff8800;stroke-width:1.02400005;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
        d="m 866.7109,84.453063 0,-23.372578"
@@ -1627,7 +1600,7 @@
          x="856.10425"
          y="91.202057"
          id="tspan4757"
-         style="font-size:6.25000095px">mem_rw</tspan></text>
+         style="font-size:6.25000095px">memd_en</tspan></text>
     <path
        style="fill:none;fill-rule:evenodd;stroke:#ff8800;stroke-width:1.53180075;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
        d="m 866.64136,83.952418 52.30116,0"
@@ -1760,22 +1733,6 @@
        inkscape:rounded="0"
        inkscape:randomized="0"
        d="m 877.3175,338.30718 -2.18704,-3.78807 4.37409,0 z"
-       inkscape:transform-center-y="0.63134534" />
-    <path
-       sodipodi:type="star"
-       style="fill:#ff6600;fill-opacity:0;stroke:#ff8800;stroke-width:1.02400005;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-       id="path5599-07"
-       sodipodi:sides="3"
-       sodipodi:cx="828.07007"
-       sodipodi:cy="212.16312"
-       sodipodi:r1="2.5253813"
-       sodipodi:r2="1.2626907"
-       sodipodi:arg1="1.5707963"
-       sodipodi:arg2="2.6179939"
-       inkscape:flatsided="true"
-       inkscape:rounded="0"
-       inkscape:randomized="0"
-       d="m 828.07007,214.6885 -2.18705,-3.78807 4.37409,0 z"
        inkscape:transform-center-y="0.63134534" />
     <path
        sodipodi:type="star"
@@ -1924,22 +1881,6 @@
     <path
        sodipodi:type="star"
        style="fill:#ff6600;fill-opacity:0;stroke:#ff8800;stroke-width:1.02400005;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
-       id="path5601-22"
-       sodipodi:sides="3"
-       sodipodi:cx="802.48584"
-       sodipodi:cy="64.320976"
-       sodipodi:r1="2.5253813"
-       sodipodi:r2="1.2626907"
-       sodipodi:arg1="-1.5707963"
-       sodipodi:arg2="-0.52359878"
-       inkscape:flatsided="true"
-       inkscape:rounded="0"
-       inkscape:randomized="0"
-       d="m 802.48584,61.795595 2.18704,3.788072 -4.37408,0 z"
-       inkscape:transform-center-y="-0.63134534" />
-    <path
-       sodipodi:type="star"
-       style="fill:#ff6600;fill-opacity:0;stroke:#ff8800;stroke-width:1.02400005;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:1"
        id="path5601-29"
        sodipodi:sides="3"
        sodipodi:cx="866.77161"
@@ -1995,7 +1936,7 @@
          sodipodi:role="line"
          id="tspan4476"
          x="776.19775"
-         y="56.529453">xfer_bus</tspan></text>
+         y="56.529453">data_bus</tspan></text>
     <text
        xml:space="preserve"
        style="font-style:normal;font-weight:normal;font-size:40px;line-height:125%;font-family:monospace;letter-spacing:0px;word-spacing:0px;fill:#000000;fill-opacity:1;stroke:none;stroke-width:1px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1;-inkscape-font-specification:monospace;font-stretch:normal;font-variant:normal;"

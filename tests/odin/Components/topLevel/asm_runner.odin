@@ -1,0 +1,621 @@
+package topLevel
+
+/*
+Runs a 6502 test program whose expectations live in the program's own comments.
+
+	lda #$00        ; expect A=$00 P=Z
+	sta $0200       ; expect [$0200]=$00 ; anything after a second `;` is a note
+	bcs target      ; expect PC=target cycles=4
+
+Each `; expect` line is checked right after that instruction finishes, every
+time it executes. Supported checks (separate with spaces or commas):
+
+	A= X= Y= S=   register value
+	PC=           address of the next instruction
+	P=            flag letters from NV-BDIZC that are set (`-` for none), or a
+	              number for the whole byte. Bit 5 is always 1 and implied.
+	[addr]=       memory byte
+	cycles=       cycle count for this instruction
+
+Values are $hex, %binary, decimal, or a label (optionally label+n / label-n).
+
+Every instruction's cycle count is checked against the opcode table
+(scripts/6502_opcode_cycles.csv), including branch-taken and page-cross
+penalties, so `cycles=` is only needed to override that.
+
+The program ends when an instruction jumps to itself (e.g. `trap: jmp trap`).
+
+Don't put `:` anywhere in a comment: xa treats it as a statement separator.
+
+Instruction boundaries come from the CPU's `dbg_sync` output (high on opcode
+fetch cycles). Each run also writes `vcd_out/<name>_test.vcd`.
+*/
+
+import "../../LibVerilator/Verilated"
+import "../../LibVerilator/VerilatedContext"
+import "../../LibVerilator/VerilatedVcdC"
+import "../../TestMap"
+import "core:fmt"
+import "base:runtime"
+import "core:mem/virtual"
+import "core:os"
+import "core:strconv"
+import "core:strings"
+import "core:sync"
+import "core:testing"
+
+@(private = "file")
+ROM_DIR :: "6502-code/ROM/"
+@(private = "file")
+OUT_DIR :: "./obj_dir/"
+@(private = "file")
+CYCLE_TABLE_PATH :: "./scripts/6502_opcode_cycles.csv"
+// Longest real instruction is 7 cycles; anything past this is a hang.
+@(private = "file")
+MAX_INSTRUCTION_CYCLES :: 16
+@(private = "file")
+MAX_INSTRUCTIONS :: 10_000
+// Extra trips around the final `jmp trap` so waveforms don't end abruptly.
+@(private = "file")
+TRAP_PADDING :: 2
+
+@(private = "file")
+Check_Kind :: enum {
+	A,
+	X,
+	Y,
+	S,
+	P,
+	PC,
+	Mem,
+	Cycles,
+}
+
+@(private = "file")
+Check :: struct {
+	kind:  Check_Kind,
+	addr:  u16,
+	value: int,
+}
+
+@(private = "file")
+Line_Expect :: struct {
+	line:   int,
+	checks: [dynamic]Check,
+	hits:   int,
+}
+
+@(private = "file")
+Opcode_Info :: struct {
+	mnemonic: string,
+	mode:     string,
+	cycles:   int,
+	// `*` in the table: +1 on page cross (indexed reads) or branch rules.
+	variable: bool,
+}
+
+@(private = "file")
+Asm_Program :: struct {
+	asm_path:     string,
+	source_lines: []string,
+	labels:       map[string]u16,
+	// Instruction start address -> 1-based line in the test's own .asm file
+	addr_to_line: map[u16]int,
+	expects:      map[int]^Line_Expect,
+}
+
+// process_start isn't thread-safe and the test runner is multi-threaded.
+@(private = "file")
+exec_mutex: sync.Mutex
+
+@(private = "file")
+cycle_table: [256]Opcode_Info
+@(private = "file")
+cycle_table_once: sync.Once
+
+/** Assemble `6502-code/ROM/<name>.test.asm`, run it, and check its `; expect` comments. */
+run_asm_test :: proc(t: ^testing.T, name: string) {
+	arena: virtual.Arena
+	_ = virtual.arena_init_growing(&arena)
+	defer virtual.arena_destroy(&arena)
+	context.allocator = virtual.arena_allocator(&arena)
+
+	sync.once_do(&cycle_table_once, load_cycle_table)
+
+	prog: Asm_Program
+	prog.asm_path = fmt.aprintf("%s%s.test.asm", ROM_DIR, name)
+	romPath := fmt.aprintf("%s%s.test.o65", OUT_DIR, name)
+	listPath := fmt.aprintf("%s%s.test.lst", OUT_DIR, name)
+	labelPath := fmt.aprintf("%s%s.test.lbl", OUT_DIR, name)
+	vcdPath := fmt.aprintf("./vcd_out/%s_test.vcd", name)
+
+	if !assemble(t, prog.asm_path, romPath, listPath, labelPath) do return
+	if !load_labels(t, &prog, labelPath) do return
+	if !load_listing(t, &prog, listPath) do return
+	if !load_expectations(t, &prog) do return
+
+	buffer: [0x1_0000]u8
+	rom, rom_err := os.read_entire_file(romPath, context.allocator)
+	if rom_err != nil {
+		fail(t, "can't read %s: %v", romPath, rom_err)
+		return
+	}
+	copy(buffer[:], rom)
+	testMap := TestMap.initMap(&buffer, StandardProgramRomAddr)
+
+	verilatorContext := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilatorContext)
+	Verilated.traceEverOn(true)
+
+	top := create()
+	defer destroy(top)
+
+	vcdOut := VerilatedVcdC.VerilatedVcd_create()
+	trace(top, vcdOut, 99)
+	VerilatedVcdC.VerilatedVcd_open(vcdOut, strings.clone_to_cstring(vcdPath))
+	defer VerilatedVcdC.VerilatedVcd_destroy(vcdOut)
+
+	counter := reset(t, top, testMap, vcdOut, true)
+
+	trapLaps := 0
+	for _ in 0 ..< MAX_INSTRUCTIONS {
+		pc := get_dbg_PC_out(top)
+		if get_dbg_sync(top) != 1 {
+			fail(t, "%s: not at an opcode fetch (PC=$%04x)", asm_location(&prog, pc), pc)
+			return
+		}
+		x, y := get_dbg_X_out(top), get_dbg_Y_out(top)
+
+		cycles := 0
+		for {
+			run_n_cycles(1, top, testMap, vcdOut, &counter, true)
+			cycles += 1
+			if get_dbg_sync(top) == 1 do break
+			if cycles >= MAX_INSTRUCTION_CYCLES {
+				fail(
+					t,
+					"%s: `%s` never finished (no opcode fetch after %d cycles, state=$%03x)",
+					asm_location(&prog, pc),
+					source_of(&prog, pc),
+					cycles,
+					get_dbg_state_out(top),
+				)
+				return
+			}
+		}
+
+		nextPc := get_dbg_PC_out(top)
+		lineExpect: ^Line_Expect
+		hasExpect := false
+		if line, ok := prog.addr_to_line[pc]; ok {
+			lineExpect, hasExpect = prog.expects[line]
+		}
+
+		cycleOverride := -1
+		if hasExpect {
+			for c in lineExpect.checks {
+				if c.kind == .Cycles do cycleOverride = c.value
+			}
+		}
+		check_cycles(t, &prog, testMap, pc, nextPc, x, y, cycles, cycleOverride)
+		if hasExpect {
+			lineExpect.hits += 1
+			run_checks(t, &prog, top, testMap, pc, lineExpect)
+		}
+
+		if nextPc == pc {
+			trapLaps += 1
+			if trapLaps > TRAP_PADDING do break
+		}
+	}
+
+	if trapLaps == 0 {
+		fail(t, "%s: ran %d instructions without reaching a `jmp` to itself", prog.asm_path, MAX_INSTRUCTIONS)
+	}
+
+	for line, e in prog.expects {
+		if e.hits == 0 {
+			fail(t, "%s:%d: expectation never reached (instruction didn't run)", prog.asm_path, line)
+		}
+	}
+}
+
+@(private = "file")
+assemble :: proc(t: ^testing.T, asmPath, romPath, listPath, labelPath: string) -> bool {
+	sync.mutex_lock(&exec_mutex)
+	state, stdout, stderr, err := os.process_exec(
+		{command = {"xa", "-o", romPath, "-P", listPath, "-l", labelPath, asmPath}},
+		context.allocator,
+	)
+	sync.mutex_unlock(&exec_mutex)
+
+	if err != nil {
+		fail(t, "couldn't run xa: %v", err)
+		return false
+	}
+	if !state.success || state.exit_code != 0 {
+		fail(t, "xa failed on %s:\n%s%s", asmPath, string(stdout), string(stderr))
+		return false
+	}
+	return true
+}
+
+@(private = "file")
+load_labels :: proc(t: ^testing.T, prog: ^Asm_Program, labelPath: string) -> bool {
+	data, err := os.read_entire_file(labelPath, context.allocator)
+	if err != nil {
+		fail(t, "can't read %s: %v", labelPath, err)
+		return false
+	}
+	// Each line: `name, 0xADDR, ...`
+	for line in strings.split_lines(string(data)) {
+		parts := strings.split(line, ",")
+		if len(parts) < 2 do continue
+		addr, ok := strconv.parse_u64_maybe_prefixed(strings.trim_space(parts[1]))
+		if !ok do continue
+		prog.labels[strings.trim_space(parts[0])] = u16(addr)
+	}
+	return true
+}
+
+// Listing lines look like `   50 A:8000  69 00        adc #$00`. A line with
+// no address is the name of the file the following lines come from.
+@(private = "file")
+load_listing :: proc(t: ^testing.T, prog: ^Asm_Program, listPath: string) -> bool {
+	data, err := os.read_entire_file(listPath, context.allocator)
+	if err != nil {
+		fail(t, "can't read %s: %v", listPath, err)
+		return false
+	}
+
+	mainFile := ""
+	inMain := false
+	for raw in strings.split_lines(string(data)) {
+		line := strings.trim_space(raw)
+		if line == "" do continue
+
+		colon := strings.index(line, " A:")
+		if colon < 0 {
+			if mainFile == "" do mainFile = line
+			inMain = line == mainFile
+			continue
+		}
+		if !inMain do continue
+
+		lineNo, okLine := strconv.parse_int(strings.trim_space(line[:colon]), 10)
+		rest := line[colon + len(" A:"):]
+		if !okLine || len(rest) < 7 do continue
+		addr, okAddr := strconv.parse_u64_of_base(rest[:4], 16)
+		// Bytes, if any, start two spaces after the address.
+		hasBytes := rest[4:6] == "  " && is_hex_digit(rest[6])
+		if !okAddr || !hasBytes do continue
+
+		if u16(addr) not_in prog.addr_to_line {
+			prog.addr_to_line[u16(addr)] = lineNo
+		}
+	}
+	if mainFile == "" {
+		fail(t, "%s: unexpected listing format", listPath)
+		return false
+	}
+	return true
+}
+
+@(private = "file")
+load_expectations :: proc(t: ^testing.T, prog: ^Asm_Program) -> bool {
+	data, err := os.read_entire_file(prog.asm_path, context.allocator)
+	if err != nil {
+		fail(t, "can't read %s: %v", prog.asm_path, err)
+		return false
+	}
+	prog.source_lines = strings.split_lines(string(data))
+
+	lineHasCode := make(map[int]bool)
+	for _, line in prog.addr_to_line do lineHasCode[line] = true
+
+	ok := true
+	for src, i in prog.source_lines {
+		lineNo := i + 1
+		semi := strings.index_byte(src, ';')
+		if semi < 0 do continue
+		comment := strings.trim_space(src[semi + 1:])
+		if !strings.has_prefix(comment, "expect") do continue
+		body := comment[len("expect"):]
+		if note := strings.index_byte(body, ';'); note >= 0 do body = body[:note]
+
+		if !lineHasCode[lineNo] {
+			fail(t, "%s:%d: `expect` must be on an instruction line", prog.asm_path, lineNo)
+			ok = false
+			continue
+		}
+
+		e := new(Line_Expect)
+		e.line = lineNo
+		for tok in strings.fields(body) {
+			tok := strings.trim(tok, ",")
+			if tok == "" do continue
+			c, parsed := parse_check(prog, tok)
+			if !parsed {
+				fail(t, "%s:%d: can't understand `%s`", prog.asm_path, lineNo, tok)
+				ok = false
+				continue
+			}
+			append(&e.checks, c)
+		}
+		prog.expects[lineNo] = e
+	}
+	return ok
+}
+
+@(private = "file")
+parse_check :: proc(prog: ^Asm_Program, tok: string) -> (c: Check, ok: bool) {
+	eq := strings.index_byte(tok, '=')
+	if eq <= 0 do return
+	key, val := tok[:eq], tok[eq + 1:]
+
+	if strings.has_prefix(key, "[") && strings.has_suffix(key, "]") {
+		addr := parse_value(prog, key[1:len(key) - 1]) or_return
+		v := parse_value(prog, val) or_return
+		if addr < 0 || addr > 0xffff || v < 0 || v > 0xff do return
+		return {kind = .Mem, addr = u16(addr), value = v}, true
+	}
+
+	switch strings.to_upper(key, context.temp_allocator) {
+	case "A":
+		c.kind = .A
+	case "X":
+		c.kind = .X
+	case "Y":
+		c.kind = .Y
+	case "S":
+		c.kind = .S
+	case "PC":
+		c.kind = .PC
+		c.value = parse_value(prog, val) or_return
+		return c, c.value >= 0 && c.value <= 0xffff
+	case "P":
+		c.kind = .P
+		c.value = parse_flags(val) or_return
+		return c, true
+	case "CYCLES":
+		c.kind = .Cycles
+		c.value = parse_value(prog, val) or_return
+		return c, c.value > 0
+	case:
+		return
+	}
+	c.value = parse_value(prog, val) or_return
+	return c, c.value >= 0 && c.value <= 0xff
+}
+
+// `$ff`, `%1010`, `12`, `label`, `label+1`, `label-1`
+@(private = "file")
+parse_value :: proc(prog: ^Asm_Program, s: string) -> (value: int, ok: bool) {
+	if s == "" do return
+	for i := len(s) - 1; i > 0; i -= 1 {
+		if s[i] == '+' || s[i] == '-' {
+			base := parse_value(prog, s[:i]) or_return
+			offset := parse_value(prog, s[i + 1:]) or_return
+			return base + offset if s[i] == '+' else base - offset, true
+		}
+	}
+	switch s[0] {
+	case '$':
+		v := strconv.parse_u64_of_base(s[1:], 16) or_return
+		return int(v), true
+	case '%':
+		v := strconv.parse_u64_of_base(s[1:], 2) or_return
+		return int(v), true
+	case '0' ..= '9':
+		return strconv.parse_int(s, 10)
+	}
+	addr := prog.labels[s] or_return
+	return int(addr), true
+}
+
+@(private = "file")
+FLAG_LETTERS :: "NV-BDIZC"
+
+@(private = "file")
+parse_flags :: proc(s: string) -> (value: int, ok: bool) {
+	if s == "" do return
+	if s[0] == '$' || s[0] == '%' || (s[0] >= '0' && s[0] <= '9') {
+		v := parse_value(nil, s) or_return
+		return v, v >= 0 && v <= 0xff
+	}
+	value = 0x20
+	if s == "-" do return value, true
+	for ch in s {
+		bit := strings.index_rune(FLAG_LETTERS, ch)
+		if bit < 0 || ch == '-' do return 0, false
+		value |= 1 << uint(7 - bit)
+	}
+	return value, true
+}
+
+@(private = "file")
+format_flags :: proc(p: u8) -> string {
+	b := strings.builder_make(context.temp_allocator)
+	for ch, i in FLAG_LETTERS {
+		if ch == '-' do continue
+		if p & (1 << uint(7 - i)) != 0 do strings.write_rune(&b, ch)
+	}
+	if strings.builder_len(b) == 0 do strings.write_rune(&b, '-')
+	return fmt.tprintf("%s ($%02x)", strings.to_string(b), p)
+}
+
+@(private = "file")
+run_checks :: proc(
+	t: ^testing.T,
+	prog: ^Asm_Program,
+	top: VtopLevel,
+	testMap: TestMap.TestMap,
+	pc: u16,
+	e: ^Line_Expect,
+) {
+	for c in e.checks {
+		name, expected, actual: string
+		switch c.kind {
+		case .A, .X, .Y, .S:
+			got: u8
+			#partial switch c.kind {
+			case .A:
+				got = get_dbg_A_out(top)
+			case .X:
+				got = get_dbg_X_out(top)
+			case .Y:
+				got = get_dbg_Y_out(top)
+			case .S:
+				got = get_dbg_S_out(top)
+			}
+			if int(got) == c.value do continue
+			name = fmt.tprint(c.kind)
+			expected, actual = fmt.tprintf("$%02x", c.value), fmt.tprintf("$%02x", got)
+		case .P:
+			got := get_dbg_P_out(top)
+			if int(got) == c.value do continue
+			name = "P"
+			expected, actual = format_flags(u8(c.value)), format_flags(got)
+		case .PC:
+			got := get_dbg_PC_out(top)
+			if int(got) == c.value do continue
+			name = "PC"
+			expected, actual = fmt.tprintf("$%04x", c.value), fmt.tprintf("$%04x", got)
+		case .Mem:
+			got := TestMap.readMap(testMap, c.addr)
+			if int(got) == c.value do continue
+			name = fmt.tprintf("[$%04x]", c.addr)
+			expected, actual = fmt.tprintf("$%02x", c.value), fmt.tprintf("$%02x", got)
+		case .Cycles:
+			continue // checked in check_cycles
+		}
+		fail(
+			t,
+			"%s: `%s`: %s expected %s, got %s",
+			asm_location(prog, pc),
+			source_of(prog, pc),
+			name,
+			expected,
+			actual,
+		)
+	}
+}
+
+@(private = "file")
+check_cycles :: proc(
+	t: ^testing.T,
+	prog: ^Asm_Program,
+	testMap: TestMap.TestMap,
+	pc, nextPc: u16,
+	x, y: u8,
+	actual, override: int,
+) {
+	opcode := TestMap.readMap(testMap, pc)
+	info := cycle_table[opcode]
+	expected := info.cycles
+	why := ""
+
+	if override > 0 {
+		expected = override
+		why = " (from cycles=)"
+	} else if info.cycles <= 0 {
+		fail(t, "%s: opcode $%02x has no cycle count in %s", asm_location(prog, pc), opcode, CYCLE_TABLE_PATH)
+		return
+	} else if info.variable {
+		operand := u16(TestMap.readMap(testMap, pc + 1))
+		absolute := operand | u16(TestMap.readMap(testMap, pc + 2)) << 8
+		crossed := proc(base: u16, index: u8) -> bool {
+			return base & 0xff00 != (base + u16(index)) & 0xff00
+		}
+		switch info.mode {
+		case "rel":
+			if nextPc != pc + 2 {
+				expected += 1
+				why = " (branch taken)"
+				if (pc + 2) & 0xff00 != nextPc & 0xff00 {
+					expected += 1
+					why = " (branch taken, page crossed)"
+				}
+			}
+		case "abx":
+			if crossed(absolute, x) {expected += 1; why = " (page crossed)"}
+		case "aby":
+			if crossed(absolute, y) {expected += 1; why = " (page crossed)"}
+		case "izy":
+			pointer :=
+				u16(TestMap.readMap(testMap, operand)) |
+				u16(TestMap.readMap(testMap, (operand + 1) & 0xff)) << 8
+			if crossed(pointer, y) {expected += 1; why = " (page crossed)"}
+		}
+	}
+
+	if actual != expected {
+		fail(
+			t,
+			"%s: `%s` took %d cycles, expected %d%s",
+			asm_location(prog, pc),
+			source_of(prog, pc),
+			actual,
+			expected,
+			why,
+		)
+	}
+}
+
+// Rows are the high nibble, columns the low nibble: `LDA abx 4*`, `CLC 2`, `KIL`.
+@(private = "file")
+load_cycle_table :: proc() {
+	// Shared by every test thread for the whole run, so it can't come from
+	// the calling test's arena.
+	context.allocator = runtime.heap_allocator()
+	data, err := os.read_entire_file(CYCLE_TABLE_PATH, context.allocator)
+	fmt.assertf(err == nil, "can't read %s: %v", CYCLE_TABLE_PATH, err)
+
+	row := 0
+	for line in strings.split_lines(string(data)) {
+		if strings.trim_space(line) == "" do continue
+		for cell, col in strings.split(line, ",") {
+			parts := strings.fields(cell)
+			if len(parts) == 0 || row * 16 + col > 0xff do continue
+			info := Opcode_Info {
+				mnemonic = parts[0],
+				mode     = "imp",
+			}
+			if len(parts) >= 2 {
+				last := parts[len(parts) - 1]
+				info.variable = strings.has_suffix(last, "*")
+				info.cycles, _ = strconv.parse_int(strings.trim_suffix(last, "*"), 10)
+				if len(parts) == 3 do info.mode = parts[1]
+			}
+			cycle_table[row * 16 + col] = info
+		}
+		row += 1
+	}
+}
+
+@(private = "file")
+asm_location :: proc(prog: ^Asm_Program, pc: u16) -> string {
+	if line, ok := prog.addr_to_line[pc]; ok {
+		return fmt.tprintf("%s:%d", prog.asm_path, line)
+	}
+	return fmt.tprintf("%s ($%04x)", prog.asm_path, pc)
+}
+
+@(private = "file")
+source_of :: proc(prog: ^Asm_Program, pc: u16) -> string {
+	line, ok := prog.addr_to_line[pc]
+	if !ok || line < 1 || line > len(prog.source_lines) do return "?"
+	src := prog.source_lines[line - 1]
+	if semi := strings.index_byte(src, ';'); semi >= 0 do src = src[:semi]
+	return strings.trim_space(src)
+}
+
+@(private = "file")
+is_hex_digit :: proc(c: u8) -> bool {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}
+
+@(private = "file")
+fail :: proc(t: ^testing.T, format: string, args: ..any, loc := #caller_location) {
+	testing.expectf(t, false, format, ..args, loc = loc)
+}

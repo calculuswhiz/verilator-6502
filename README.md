@@ -3,7 +3,6 @@
 This project is a continuation on the work I did [here](https://github.com/calculuswhiz/xilinx-6502). That project is very outdated and broken, but maybe you can use some of the xilinx stuff for easier setup.
 
 This is a purely digital SystemVerilog simulation. It is not a hardware copy of a 6502. It has different architecture, for example:
-- The data and memory buses are split (this one's on me as I didn't realize at the time that I could share a bus by making memory reads happen on alternating clock edges)
 - Every CPU is distinct and in theory cannot interfere with others
     - Unofficial opcodes will be implemented with extra dedicated ALU ops
 
@@ -24,6 +23,16 @@ This is all you have to do to run all:
 For a single file, e.g., ALU:
 
     odin test -file ./tests/odin/ALU.odin
+
+### CPU tests
+
+Each program in `6502-code/ROM/*.test.asm` states its expected results in its own comments:
+
+    lda #$00          ; expect A=$00 P=Z
+    sta $0200         ; expect [$0200]=$00
+    bcs target        ; expect PC=target cycles=3
+
+Every instruction's cycle count is also checked against `scripts/6502_opcode_cycles.csv`. Failures point at the source line, e.g. `6502-code/ROM/stack.test.asm:12: `pha`: [$01ff] expected $ff, got $00`. To add a program, write the `.asm` (end it with `trap: jmp trap`) and add a one-line test to `tests/odin/Components/topLevel/asm_tests.odin`. The full syntax is at the top of `asm_runner.odin`.
 
 ## Structure
 

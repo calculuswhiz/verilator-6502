@@ -2,26 +2,25 @@
 
 ; 8000-fff9
 start_program_ROM:
-  ; 2 cycles each
   lda #$ff
-  tax
+  tax               ; expect X=$ff P=N
   lda #$00
-  tax
+  tax               ; expect X=$00 P=Z
 
   lda #$ff
-  tay
+  tay               ; expect Y=$ff P=N
   lda #$00
-  tay
+  tay               ; expect Y=$00 P=Z
 
   ldx #$ff
-  txa
+  txa               ; expect A=$ff P=N
   ldx #$00
-  txa
+  txa               ; expect A=$00 P=Z
 
   ldy #$ff
-  tya
+  tya               ; expect A=$ff P=N
   ldy #$00
-  tya
+  tya               ; expect A=$00 P=Z
 
 trap: jmp trap
 

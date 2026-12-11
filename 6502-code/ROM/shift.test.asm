@@ -44,82 +44,82 @@ end_mmio:
 start_program_ROM:
   ; Accumulator
   lda #%01000000
-  asl ; Set N
-  asl ; Set CZ
+  asl                    ; expect A=$80 P=N
+  asl                    ; expect A=$00 P=ZC
 
   lda #$01
-  lsr ; Set CZ
+  lsr                    ; expect A=$00 P=ZC
 
   clc
   lda #%01000000
-  rol ; Set N
-  rol ; Set CZ
-  rol ; Back in register
+  rol                    ; expect A=$80 P=N
+  rol                    ; expect A=$00 P=ZC
+  rol                    ; expect A=$01 P=- ; Back in register
 
   lda #$01
-  ror ; Set CZ
-  ror ; Set N
+  ror                    ; expect A=$00 P=ZC
+  ror                    ; expect A=$80 P=N
 
   ; ZP
   clc
-  asl 0
-  asl 0
+  asl 0                  ; expect [$00]=$80 P=N
+  asl 0                  ; expect [$00]=$00 P=ZC
 
-  lsr 1
+  lsr 1                  ; expect [$01]=$00 P=ZC
   
   clc
-  rol 2
-  rol 2
-  rol 2
+  rol 2                  ; expect [$02]=$80 P=N
+  rol 2                  ; expect [$02]=$00 P=ZC
+  rol 2                  ; expect [$02]=$01 P=-
 
-  ror 3
-  ror 3
+  ror 3                  ; expect [$03]=$00 P=ZC
+  ror 3                  ; expect [$03]=$80 P=N
 
   ; ZP,X
   clc
   inx
-  asl zp_idx_args,X
-  asl zp_idx_args,X
+  asl zp_idx_args,X      ; expect [$05]=$80 P=N
+  asl zp_idx_args,X      ; expect [$05]=$00 P=ZC
 
-  lsr zp_idx_args + 1,X
+  lsr zp_idx_args + 1,X  ; expect [$06]=$00 P=ZC
   
   clc
-  rol zp_idx_args + 2,X
-  rol zp_idx_args + 2,X
-  rol zp_idx_args + 2,X
+  rol zp_idx_args + 2,X  ; expect [$07]=$80 P=N
+  rol zp_idx_args + 2,X  ; expect [$07]=$00 P=ZC
+  rol zp_idx_args + 2,X  ; expect [$07]=$01 P=-
 
-  ror zp_idx_args + 3,X
-  ror zp_idx_args + 3,X
+  ror zp_idx_args + 3,X  ; expect [$08]=$00 P=ZC
+  ror zp_idx_args + 3,X  ; expect [$08]=$80 P=N
 
   ; Absolute
   clc
-  asl program_RAM
-  asl program_RAM
+  asl program_RAM        ; expect [$0200]=$80 P=N
+  asl program_RAM        ; expect [$0200]=$00 P=ZC
 
-  lsr program_RAM + 1
+  lsr program_RAM + 1    ; expect [$0201]=$00 P=ZC
   
   clc
-  rol program_RAM + 2
-  rol program_RAM + 2
-  rol program_RAM + 2
+  rol program_RAM + 2    ; expect [$0202]=$80 P=N
+  rol program_RAM + 2    ; expect [$0202]=$00 P=ZC
+  rol program_RAM + 2    ; expect [$0202]=$01 P=-
 
-  ror program_RAM + 3
-  ror program_RAM + 3
+  ror program_RAM + 3    ; expect [$0203]=$00 P=ZC
+  ror program_RAM + 3    ; expect [$0203]=$80 P=N
 
   ; Absolute,X
   clc
-  asl abs_idx_args,X
-  asl abs_idx_args,X
+  asl abs_idx_args,X     ; expect [$0205]=$80 P=N
+  asl abs_idx_args,X     ; expect [$0205]=$00 P=ZC
 
-  lsr abs_idx_args + 1,X
+  lsr abs_idx_args + 1,X ; expect [$0206]=$00 P=ZC
   
   clc
-  rol abs_idx_args + 2,X
-  rol abs_idx_args + 2,X
-  rol abs_idx_args + 2,X
+  rol abs_idx_args + 2,X ; expect [$0207]=$80 P=N
+  rol abs_idx_args + 2,X ; expect [$0207]=$00 P=ZC
+  rol abs_idx_args + 2,X ; expect [$0207]=$01 P=-
 
-  ror abs_idx_args + 3,X
-  ror abs_idx_args + 3,X
+  ror abs_idx_args + 3,X ; expect [$0208]=$00 P=ZC
+  ror abs_idx_args + 3,X ; expect [$0208]=$80 P=N
 
 trap:
   jmp trap
