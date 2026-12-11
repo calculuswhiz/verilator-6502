@@ -39,7 +39,7 @@ Every instruction's cycle count is also checked against `scripts/6502_opcode_cyc
 ## Structure
 
 - odin testbenches are in `tests/odin`.
-- An old datapath I drew in 2016 is in the pictures folder.
+- `pictures/Datapath.svg` shows the datapath in `verilog/topLevel.sv`: registers, muxes, and what drives each bus.
 - SystemVerilog files go in the `verilog` folder.
 - All compiled objects go in the `obj_dir` folder (run `make` first)
 - Test 6502 programs go in the `6502-code` folder
