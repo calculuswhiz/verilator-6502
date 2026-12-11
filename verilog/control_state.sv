@@ -190,13 +190,13 @@ module control_state
 					next_state <= ABSOLUTE_XYR;
 			end
 			ABSOLUTE_XYR: begin
-				if ((ir.mode != mode_abx & ir.mode != mode_aby) | ir.access == access_read)
+				if (!(ir.mode inside {mode_abx, mode_aby}) | ir.access == access_read)
 					next_state <= unexpected("ABSOLUTE_XYR");
 				else
 					next_state <= to_opcode_unless_rmw(ABSOLUTE_XYR_PAGE);
 			end
 			ABSOLUTE_XYR_PAGE: begin
-				if ((ir.mode == mode_abx | ir.mode == mode_aby) & ir.access == access_rmw)
+				if (ir.mode inside {mode_abx, mode_aby} & ir.access == access_rmw)
 					next_state <= ir_opcode;
 				else
 					next_state <= unexpected("ABSOLUTE_XYR_PAGE");
@@ -218,7 +218,7 @@ module control_state
 				endcase
 			end
 			ZEROPAGE_X, ZEROPAGE_Y: begin
-				if (ir.mode == mode_zpx | ir.mode == mode_zpy)
+				if (ir.mode inside {mode_zpx, mode_zpy})
 					next_state <= to_opcode_unless_rmw(ZEROPAGE_R);
 				else
 					next_state <= unexpected("ZEROPAGE_X/Y");
