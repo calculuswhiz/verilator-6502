@@ -3,6 +3,7 @@
 ; Indexed modes not covered elsewhere, and their edge cases
 ;  LDA abs,Y  LDX abs,Y  LDY abs,X
 ;  STA zp,X  abs,X  abs,Y  (zp,X)  (zp),Y    STX zp,Y    STY zp,X
+;  Absolute indexes of $80 and up (unsigned)
 ;  Zero page indexing and zero page pointers wrap within page zero.
 ;  Stores and read-modify-writes never take the page-cross cycle.
 
@@ -143,6 +144,26 @@ start_program_ROM:
   ldx #$01
   inc $03ff,X       ; expect [$0400]=$ff P=N ; crosses a page
   asl $03ff,X       ; expect [$0400]=$fe P=NC ; crosses a page
+
+  ; Absolute indexes of $80 and up are unsigned
+  lda #$c1
+  sta $0390
+  lda #$c2
+  sta $0480
+  ldx #$80
+  lda $0310,X       ; expect A=$c1 ; no page cross
+  ldx #$ff
+  lda $0381,X       ; expect A=$c2 ; crosses a page
+  ldy #$80
+  lda $0310,Y       ; expect A=$c1 ; no page cross
+  ldy #$ff
+  lda $0381,Y       ; expect A=$c2 ; crosses a page
+  ldx #$ff
+  inc $0381,X       ; expect [$0480]=$c3 ; crosses a page
+  lda #$00
+  sta $0400
+  ldx #$80
+  dec $0380,X       ; expect [$0400]=$ff [$0300]=$7f ; no page cross
 
 trap: jmp trap
 

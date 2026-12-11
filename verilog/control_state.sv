@@ -67,7 +67,7 @@ module control_state (
 			LDX_ABY,
 			LDA_IDY, EOR_IDY, AND_IDY, ORA_IDY, ADC_IDY, SBC_IDY, CMP_IDY,
 			// UO
-			LAX_ABY, LAS_ABY: begin
+			LAX_ABY, LAS_ABY, LAX_IDY: begin
 				next_state <= page_invalid_state != page_normal
 					// Share with _ABS e.g. 3d -> 2d
 					? (cpu_state)'(state - 12'h10)
@@ -83,7 +83,8 @@ module control_state (
 			ASL_ABS, DEC_ABS, INC_ABS, LSR_ABS, ROL_ABS, ROR_ABS,
 			ASL_ABX, DEC_ABX, INC_ABX, LSR_ABX, ROL_ABX, ROR_ABX,
 			// UO
-			SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX:
+			SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX,
+			SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY:
 				next_state <= ABSOLUTE_W;
 			ASL_ZPG, LSR_ZPG, ROL_ZPG, ROR_ZPG, INC_ZPG, DEC_ZPG,
 			ASL_ZPX, LSR_ZPX, ROL_ZPX, ROR_ZPX, INC_ZPX, DEC_ZPX,
@@ -139,7 +140,8 @@ module control_state (
 							LAX_ABS, SAX_ABS,
 							SLO_ABS, SRE_ABS, RLA_ABS, RRA_ABS, ISC_ABS, DCP_ABS,
 							SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX,
-							SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY:
+							SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY,
+							LAX_ABY:
 								next_state <= ABSOLUTE_1;
 							LDA_ZPG, LDX_ZPG, LDY_ZPG, EOR_ZPG, AND_ZPG, ORA_ZPG, ADC_ZPG, SBC_ZPG, CMP_ZPG,
 							CPX_ZPG, CPY_ZPG, BIT_ZPG,
@@ -149,16 +151,20 @@ module control_state (
 							STA_ZPX, STY_ZPX,
 							LDX_ZPY, STX_ZPY,
 							// UO
-							SLO_ZPG, SRE_ZPG, RLA_ZPG, RRA_ZPG, ISC_ZPG, DCP_ZPG, SAX_ZPG,
+							SLO_ZPG, SRE_ZPG, RLA_ZPG, RRA_ZPG, ISC_ZPG, DCP_ZPG,
 							LAX_ZPG, SAX_ZPG,
 							SLO_ZPX, SRE_ZPX, RLA_ZPX, RRA_ZPX, ISC_ZPX, DCP_ZPX,
 							LAX_ZPY, SAX_ZPY:
 								next_state <= ZEROPAGE;
 							LDA_XID, ORA_XID, EOR_XID, AND_XID, ADC_XID, CMP_XID, SBC_XID, STA_XID,
 							// UO
-							LAX_XID, SAX_XID:
+							LAX_XID, SAX_XID,
+							SLO_XID, SRE_XID, RLA_XID, RRA_XID, ISC_XID, DCP_XID:
 								next_state <= XID_1;
-							LDA_IDY, EOR_IDY, AND_IDY, ORA_IDY, ADC_IDY, SBC_IDY, CMP_IDY, STA_IDY:
+							LDA_IDY, EOR_IDY, AND_IDY, ORA_IDY, ADC_IDY, SBC_IDY, CMP_IDY, STA_IDY,
+							// UO
+							LAX_IDY,
+							SLO_IDY, SRE_IDY, RLA_IDY, RRA_IDY, ISC_IDY, DCP_IDY:
 								next_state <= IDY_1;
 							BCC_REL, BCS_REL, BNE_REL, BEQ_REL, BPL_REL, BMI_REL, BVC_REL, BVS_REL:
 								next_state <= BRANCH;
@@ -210,6 +216,7 @@ module control_state (
 					ADC_ABY, AND_ABY, CMP_ABY, EOR_ABY, LDA_ABY, LDX_ABY, ORA_ABY, SBC_ABY,
 					STA_ABY,
 					// UO
+					LAX_ABY,
 					SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY:
 						next_state <= ABSOLUTE_Y;
 					default:
@@ -251,9 +258,13 @@ module control_state (
 			end
 			ABSOLUTE_Y: begin
 				case (ir_opcode)
-					ADC_ABY, AND_ABY, CMP_ABY, EOR_ABY, LDA_ABY, LDX_ABY, ORA_ABY, SBC_ABY:
+					ADC_ABY, AND_ABY, CMP_ABY, EOR_ABY, LDA_ABY, LDX_ABY, ORA_ABY, SBC_ABY,
+					// UO
+					LAX_ABY:
 						next_state <= ir_opcode;
-					STA_ABY:
+					STA_ABY,
+					// UO
+					SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY:
 						next_state <= ABSOLUTE_XYR;
 					default: begin
 						$display("Unrecognized IR code ABSOLUTE_Y %x", IR_in);
@@ -265,7 +276,8 @@ module control_state (
 				case (ir_opcode)
 					ASL_ABX, DEC_ABX, INC_ABX, LSR_ABX, ROL_ABX, ROR_ABX,
 					// UO
-					SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX:
+					SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX,
+					SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY:
 						next_state <= ABSOLUTE_XYR_PAGE;
 					STA_ABX, STA_ABY:
 						next_state <= ir_opcode;
@@ -279,7 +291,8 @@ module control_state (
 				case (ir_opcode)
 					ASL_ABX, DEC_ABX, INC_ABX, LSR_ABX, ROL_ABX, ROR_ABX,
 					// UO
-					SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX:
+					SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX,
+					SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY:
 						next_state <= ir_opcode;
 					default: begin
 						$display("Unrecognized IR code ABSOLUTE_XYR_PAGE %x", IR_in);
@@ -315,17 +328,20 @@ module control_state (
 			IDY_2: next_state <= IDY_3;
 			IDY_3: begin
 				case (ir_opcode)
-					LDA_IDY, EOR_IDY, AND_IDY, ORA_IDY, ADC_IDY, SBC_IDY, CMP_IDY, STA_IDY:
-						next_state <= ir_opcode;
+					LDA_IDY, EOR_IDY, AND_IDY, ORA_IDY, ADC_IDY, SBC_IDY, CMP_IDY, STA_IDY,
 					// UO
+					LAX_IDY:
+						next_state <= ir_opcode;
+					// UO. Read-modify-write always spends a cycle fixing the high byte.
 					SLO_IDY, SRE_IDY, RLA_IDY, RRA_IDY, ISC_IDY, DCP_IDY:
-						next_state <= IDY_R;
+						next_state <= IDY_PAGE;
 					default: begin
 						$display("Unrecognized IR code IDY_3 %x", IR_in);
 						next_state <= ERROR;
 					end
 				endcase
 			end
+			IDY_PAGE: next_state <= IDY_R;
 			IDY_R: next_state <= ir_opcode;
 
 			BRK_IMP_1: next_state <= BRK_IMP_2;
@@ -363,11 +379,13 @@ module control_state (
 						next_state <= ZEROPAGE_R;
 					LDA_ZPX, LDY_ZPX, EOR_ZPX, AND_ZPX, ORA_ZPX, ADC_ZPX, SBC_ZPX, CMP_ZPX,
 					ASL_ZPX, LSR_ZPX, ROL_ZPX, ROR_ZPX, INC_ZPX, DEC_ZPX,
-					STA_ZPX, STY_ZPX, 
+					STA_ZPX, STY_ZPX,
+					// UO
+					SLO_ZPX, SRE_ZPX, RLA_ZPX, RRA_ZPX, ISC_ZPX, DCP_ZPX:
+						next_state <= ZEROPAGE_X;
+					LDX_ZPY, STX_ZPY,
 					// UO
 					LAX_ZPY, SAX_ZPY:
-						next_state <= ZEROPAGE_X;
-					LDX_ZPY, STX_ZPY:
 						next_state <= ZEROPAGE_Y;
 					default: begin
 						$display("Unrecognized IR code ZEROPAGE %x", IR_in);
@@ -383,7 +401,9 @@ module control_state (
 					// UO
 					LAX_ZPY, SAX_ZPY:
 						next_state <= ir_opcode;
-					ASL_ZPX, LSR_ZPX, ROL_ZPX, ROR_ZPX, INC_ZPX, DEC_ZPX:
+					ASL_ZPX, LSR_ZPX, ROL_ZPX, ROR_ZPX, INC_ZPX, DEC_ZPX,
+					// UO
+					SLO_ZPX, SRE_ZPX, RLA_ZPX, RRA_ZPX, ISC_ZPX, DCP_ZPX:
 						next_state <= ZEROPAGE_R;
 					default: begin
 						$display("Unrecognized IR code ZEROPAGE_X/Y %x", IR_in);

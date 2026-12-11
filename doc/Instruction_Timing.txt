@@ -580,9 +580,9 @@ different kinds of instructions.
                             TH=M[D], TL+=Y                          (IDY_3)
         5   address+Y*  R  read from effective address,
                            fix high byte of effective address
-                            if TH invalid, TH+=1, else DL=M[T]      (IDY_R)
+                            if TH invalid, TH+=1                    (IDY_PAGE)
         6   address+Y   R  read from effective address
-                            DL=M[T]
+                            DL=M[T]                                 (IDY_R)
         7   address+Y   W  write the value back to effective address,
                            and do the operation on it
                             DL=op(M[T])                             (depends)

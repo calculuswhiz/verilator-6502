@@ -44,21 +44,17 @@ Every instruction's cycle count is also checked against `scripts/6502_opcode_cyc
 - All compiled objects go in the `obj_dir` folder (run `make` first)
 - Test 6502 programs go in the `6502-code` folder
 
+## Unofficial opcodes
+
+Implemented and tested, matching the NMOS 6502 in the Ricoh 2A03/2A07 (no decimal mode):
+
+- ANC, ALR, ARR, AXS, SBC `$eb` (`unofficial_imm.test.asm`)
+- SLO, RLA, SRE, RRA, DCP, ISC in every addressing mode (`unofficial_rmw.test.asm`)
+- LAX and SAX in every addressing mode except LAX #imm (`unofficial_imm.test.asm`, `unofficial_lax_sax.test.asm`)
+
+Reference: https://www.oxyron.de/html/opcodes02.html
+
 ## Left to implement
 
-- LAX_ABS, SAX_ABS,
-- SLO_ABS, SRE_ABS, RLA_ABS, RRA_ABS, ISC_ABS, DCP_ABS,
-- SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX,
-- SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY
-- SLO_ZPG, SRE_ZPG, RLA_ZPG, RRA_ZPG, ISC_ZPG, DCP_ZPG, SAX_ZPG,
-- SAX_ZPG,
-- SLO_ZPX, SRE_ZPX, RLA_ZPX, RRA_ZPX, ISC_ZPX, DCP_ZPX,
-- LAX_ZPY, SAX_ZPY
-- LAX_XID, SAX_XID
-- SLO_XID, SRE_XID, RLA_XID, RRA_XID, ISC_XID, DCP_XID
-- SLO_IDY, SRE_IDY, RLA_IDY, RRA_IDY, ISC_IDY, DCP_IDY
-- LAX_IDY, LAX_ABY, LAS_ABY
-
-## Left to test
-
-Unofficial opcodes not yet in `unofficial_imm.test.asm`. Reference: https://www.oxyron.de/html/opcodes02.html
+- The unstable opcodes are deliberately left out: XAA, LAS, AHX (SHA), SHX, SHY, TAS. LAX #imm is decoded as A = X = imm but not tested, since real chips differ.
+- The unofficial NOPs and KIL aren't decoded yet; they send the CPU to its ERROR state.
