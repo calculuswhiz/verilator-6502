@@ -4,29 +4,19 @@
 
 ; 8000-fff9
 start_program_ROM:
-  ; 2 cycles each
-  inx
-  ; Z flag
-  dex
-  ; N flag
-  dex
-  ; Z flag
-  inx
+  inx               ; expect X=$01
+  dex               ; expect X=$00 P=Z
+  dex               ; expect X=$ff P=N
+  inx               ; expect X=$00 P=Z
   ldx #$7f
-  ; N flag
-  inx
+  inx               ; expect X=$80 P=N
 
-  iny
-  ; Z flag
-  dey
-  ; N flag
-  dey
-  ; Z flag
-  iny
-  ; 2 cycles
+  iny               ; expect Y=$01
+  dey               ; expect Y=$00 P=Z
+  dey               ; expect Y=$ff P=N
+  iny               ; expect Y=$00 P=Z
   ldy #$7f
-  ; N flag
-  iny
+  iny               ; expect Y=$80 P=N
 
 trap:
   jmp trap

@@ -10,44 +10,44 @@
 ; 8000-fff9
 start_program_ROM:
 
-  ; Test non-branching (2 cycles each). P is clear right now
-  bcs error_zone
-  beq error_zone
-  bmi error_zone
-  bvs error_zone
+  ; Branch cycles are spelled out so a wrong branch decision fails here.
+  ; 2 = not taken, 3 = taken, 4 = taken across a page.
 
-  ; 2 cycles each
-  sei
-  sec
+  ; Not taken. P is clear right now
+  bcs error_zone    ; expect cycles=2
+  beq error_zone    ; expect cycles=2
+  bmi error_zone    ; expect cycles=2
+  bvs error_zone    ; expect cycles=2
+
+  sei               ; expect P=I
+  sec               ; expect P=IC
   ; No direct set overflow/negative, so use bit
-  ; 4 cycles
-  bit nv_set
+  bit nv_set        ; expect P=NVIZC
   ; Now all bits should be set
-  bcc error_zone
-  bne error_zone
-  bpl error_zone
-  bvc error_zone
+  bcc error_zone    ; expect cycles=2
+  bne error_zone    ; expect cycles=2
+  bpl error_zone    ; expect cycles=2
+  bvc error_zone    ; expect cycles=2
 
-  ; Test branching (3 cycles each)
-  bcs a0
-a2: bvs a3
-a1: bmi a2
-a0: beq a1
+  ; Taken
+  bcs a0            ; expect cycles=3
+a2: bvs a3          ; expect cycles=3
+a1: bmi a2          ; expect cycles=3
+a0: beq a1          ; expect cycles=3
 
 a3:
-  ; 2 cycles each.
-  clc
-  cli
-  clv
-  lda #01 ; Clears N/Z
+  clc               ; expect P=NVIZ
+  cli               ; expect P=NVZ
+  clv               ; expect P=NZ
+  lda #01           ; expect P=- ; Clears N/Z
 
-bcc b0
-b2: bvc finish_nopage_tests
-b1: bpl b2
-b0: bne b1
+bcc b0              ; expect cycles=3
+b2: bvc finish_nopage_tests ; expect cycles=3
+b1: bpl b2          ; expect cycles=3
+b0: bne b1          ; expect cycles=3
 
 finish_nopage_tests: 
-  jmp start_page_cross_tests
+  jmp start_page_cross_tests ; expect PC=$80a0
 
 error_zone:
   brk
@@ -59,20 +59,20 @@ remote_pad:
 
 ; Jump range is -128 to 127 inclusive
 start_page_cross_tests:
-  bcc c0
-c1: bne c2
-c3: bpl c4
-c5: bvc c6
+  bcc c0            ; expect cycles=4
+c1: bne c2          ; expect cycles=4
+c3: bpl c4          ; expect cycles=4
+c5: bvc c6          ; expect cycles=4
 c7:
-  ; Set flags again. 8 cycles
+  ; Set flags again
   sei
   sec
   bit nv_set
 
-bcs d0
-d1: beq d2
-d3: bmi d4
-d5: bvs trap
+bcs d0              ; expect cycles=4
+d1: beq d2          ; expect cycles=4
+d3: bmi d4          ; expect cycles=4
+d5: bvs trap        ; expect cycles=4
 
 page_pad:
   .dsb $8100 - page_pad

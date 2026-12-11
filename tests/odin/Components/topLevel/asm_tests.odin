@@ -1,0 +1,48 @@
+package topLevel
+
+// Each test runs `6502-code/ROM/<name>.test.asm` and checks its `; expect`
+// comments. See asm_runner.odin for the syntax.
+
+import "core:testing"
+
+@(test)
+asm_loadStore :: proc(t: ^testing.T) {run_asm_test(t, "loadStore")}
+
+@(test)
+asm_stack :: proc(t: ^testing.T) {run_asm_test(t, "stack")}
+
+@(test)
+asm_reset :: proc(t: ^testing.T) {run_asm_test(t, "reset")}
+
+@(test)
+asm_jmp :: proc(t: ^testing.T) {run_asm_test(t, "jmp")}
+
+@(test)
+asm_subroutines :: proc(t: ^testing.T) {run_asm_test(t, "subroutines")}
+
+@(test)
+asm_transfer :: proc(t: ^testing.T) {run_asm_test(t, "transfer")}
+
+@(test)
+asm_inc_dec_x_y :: proc(t: ^testing.T) {run_asm_test(t, "inc_dec_x_y")}
+
+@(test)
+asm_brk_rti :: proc(t: ^testing.T) {run_asm_test(t, "brk_rti")}
+
+@(test)
+asm_flags_branch :: proc(t: ^testing.T) {run_asm_test(t, "flags_branch")}
+
+@(test)
+asm_arithmetic :: proc(t: ^testing.T) {run_asm_test(t, "arithmetic")}
+
+@(test)
+asm_arithmetic_indirect :: proc(t: ^testing.T) {run_asm_test(t, "arithmetic_indirect")}
+
+@(test)
+asm_shift :: proc(t: ^testing.T) {run_asm_test(t, "shift")}
+
+@(test)
+asm_bitwise :: proc(t: ^testing.T) {run_asm_test(t, "bitwise")}
+
+@(test)
+asm_compare :: proc(t: ^testing.T) {run_asm_test(t, "compare")}

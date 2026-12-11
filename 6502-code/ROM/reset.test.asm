@@ -2,12 +2,15 @@
 
 ; 8000-fff9
 start_program_ROM:
+  ; The runner checks the boot sequence itself; these just run afterwards.
   nop
   nop
   nop
   nop
   nop
   nop
+
+trap: jmp trap
 
 end_program_ROM:
   .dsb    $fffa - end_program_ROM

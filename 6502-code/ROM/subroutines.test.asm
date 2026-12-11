@@ -3,18 +3,14 @@
 ; 8000-fff9
 start_program_ROM:
 
-; Tests JSR on its own
-; Expects jump over trap (+6) and return, 6 cycles for JSR
-; Should have stack state pushed as well
-jsr subroutine
+; Jump over trap, then come back to just after the JSR
+jsr subroutine      ; expect PC=subroutine
 
 trap:
   jmp trap
 
 subroutine:
-  ; Expects return from subroutine, 6 cycles
-  ; Stack state popped, return to JSR location + 3
-  rts
+  rts               ; expect PC=trap
 
 end_program_ROM:
   .dsb    $fffa - end_program_ROM

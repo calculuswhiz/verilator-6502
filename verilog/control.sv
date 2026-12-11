@@ -31,7 +31,7 @@ module control (
 	output logic TLd_en, TLm_en, THd_en, THm_en,
 	output logic Pd_en, IR_en,
 	output logic ALUd_en, ALUm_en,
-	output logic xferu_en, xferd_en,
+	output logic memd_en,
 	output logic IRQH_en, IRQL_en,
 
 	// Load:
@@ -69,7 +69,8 @@ module control (
 
 	output logic mem_rW,
 
-	output cpu_state state_out
+	output cpu_state state_out,
+	output logic sync_out
 );
 	cpu_state state;
 
@@ -103,7 +104,7 @@ module control (
 		.Pd_en(Pd_en),
 		.IR_en(IR_en),
 		.ALUd_en(ALUd_en), .ALUm_en(ALUm_en),
-		.xferu_en(xferu_en), .xferd_en(xferd_en),
+		.memd_en(memd_en),
 		.IRQH_en(IRQH_en), .IRQL_en(IRQL_en),
 
 		.X_ld(X_ld), .Y_ld(Y_ld), .S_ld(S_ld), .S_inc(S_inc), .S_dec(S_dec), .A_ld(A_ld),
@@ -145,7 +146,8 @@ module control (
 		.next_state_path(next_state_path),
 		.mem_data(mem_data),
 
-		.state(state)
+		.state(state),
+		.sync(sync_out)
 	);
 
 	assign state_out = state;

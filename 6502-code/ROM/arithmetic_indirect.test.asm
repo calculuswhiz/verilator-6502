@@ -58,16 +58,16 @@ start_program_ROM:
   */
   lda #$ff ; A = 0xff
   
-  adc (0,X) ; Set ZC
+  adc (0,X)              ; expect A=$00 P=ZC
   clc
   inx
-  adc (1,X) ; Rest should match adc section (from arithmetic tests)
-  adc (3,X)
+  adc (1,X)              ; expect A=$ff P=N ; Rest should match adc section (from arithmetic tests)
+  adc (3,X)              ; expect A=$00 P=ZC
   adc (5,X) 
-  adc (7,X) 
+  adc (7,X)              ; expect A=$80 P=NV
 
-  sbc (sbc_zp_arg_ptrs - 1,X) ; Should match sbc section
-  sbc (sbc_zp_arg_ptrs + 1,X)
+  sbc (sbc_zp_arg_ptrs - 1,X) ; expect A=$00 P=VZC ; Should match sbc section
+  sbc (sbc_zp_arg_ptrs + 1,X) ; expect A=$ff P=N
 
   ; Indirect, Y
   /*
@@ -76,20 +76,20 @@ start_program_ROM:
     )
     e.g. adc (zp_idx),Y
   */
-  adc ($0),Y
+  adc ($0),Y             ; expect A=$00 P=ZC
   clc
   ldy #$01
-  adc ($0),Y ;  Rest should match adc section
-  adc ($2),Y
+  adc ($0),Y             ; expect A=$ff P=N ; Rest should match adc section
+  adc ($2),Y             ; expect A=$00 P=ZC
   adc ($4),Y
-  adc ($6),Y
+  adc ($6),Y             ; expect A=$80 P=NV
 
-  sbc (sbc_zp_arg_ptrs - 2),Y ; Should match sbc section
-  sbc (sbc_zp_arg_ptrs),Y
+  sbc (sbc_zp_arg_ptrs - 2),Y ; expect A=$00 P=VZC ; Should match sbc section
+  sbc (sbc_zp_arg_ptrs),Y ; expect A=$ff P=N
 
   ; Page cross
-  adc (page_cross_ptrs),Y
-  sbc (page_cross_ptrs),Y
+  adc (page_cross_ptrs),Y ; expect A=$00 ; crosses a page
+  sbc (page_cross_ptrs),Y ; expect A=$ff ; crosses a page
 
 trap:
   jmp trap

@@ -25,7 +25,8 @@ module topLevel (
     output word_t dbg_D_out,
     output word_t dbg_T_out,
     output word_t dbg_PC_out,
-    output cpu_state dbg_state_out
+    output cpu_state dbg_state_out,
+    output dbg_sync
 );
 
     // #region Internal Signals
@@ -36,7 +37,7 @@ module topLevel (
     wire TLd_en, TLm_en, THd_en, THm_en;
     wire Pd_en, IR_en;
     wire ALUd_en, ALUm_en;
-    wire xferu_en, xferd_en;
+    wire memd_en;
     wire IRQH_en;
     wire IRQL_en;
 
@@ -72,7 +73,6 @@ module topLevel (
     wire C_in;
 
     // GP-Buses:
-    logic [7:0] xfer_bus;
     /* verilator lint_off UNOPTFLAT */
     logic [7:0] data_bus;
     word_t memory_bus;
@@ -98,7 +98,6 @@ module topLevel (
     wire [7:0] ctl_irvect;
     logic [7:0] IR_out;
     wire [7:0] IRbuf_out;
-    wire [7:0] xferubuf_out, xferdbuf_out;
     wire word_t IRQbuf_out;
 
     assign dbg_IR_out = IR_out;
@@ -132,12 +131,12 @@ module topLevel (
 
     // #endregion Internal Signals
 
-    assign mem_wData = xfer_bus;
+    assign mem_wData = data_bus;
     assign mem_address = memory_bus;
 
     // See the datapath diagram for more info
 
-    assign membuf_out = mem_rW ? mem_rData : 8'bz;
+    assign membuf_out = (mem_rW & memd_en) ? mem_rData : 8'bz;
 
     // #region X
 
@@ -368,7 +367,7 @@ module topLevel (
 
     // #region IR
 
-    assign IRmux_out = IRmux_sel == irSel_xfer_bus ? xfer_bus : ctl_irvect;
+    assign IRmux_out = IRmux_sel == irSel_data_bus ? data_bus : ctl_irvect;
 
     always @ (posedge clk) begin 
         if (IR_ld)
@@ -376,13 +375,6 @@ module topLevel (
     end
 
     assign IRbuf_out = IR_en ? IR_out : 8'bz;
-
-    // #endregion
-
-    // #region memory xfer
-
-    assign xferubuf_out = xferu_en ? data_bus : 8'bz;
-    assign xferdbuf_out = xferd_en ? xfer_bus : 8'bz;
 
     // #endregion
 
@@ -409,7 +401,7 @@ module topLevel (
         .TLd_en(TLd_en), .TLm_en(TLm_en), .THd_en(THd_en), .THm_en(THm_en),
         .Pd_en(Pd_en), .IR_en(IR_en),
         .ALUd_en(ALUd_en), .ALUm_en(ALUm_en),
-        .xferu_en(xferu_en), .xferd_en(xferd_en),
+        .memd_en(memd_en),
         
         .X_ld(X_ld), .Y_ld(Y_ld), .S_ld(S_ld), .S_inc(S_inc), .S_dec(S_dec), .A_ld(A_ld),
         .PCL_ld(PCL_ld), .PCH_ld(PCH_ld),
@@ -431,7 +423,8 @@ module topLevel (
         .b_invert(b_invert),
         .C_ctl(C_in),
         .mem_rW(mem_rW),
-        .state_out(dbg_state_out)
+        .state_out(dbg_state_out),
+        .sync_out(dbg_sync)
     );
 
     // #endregion
@@ -460,10 +453,8 @@ module topLevel (
         | Tdbuf_out.l
         | Tdbuf_out.h
         | Pbuf_out
-        | xferdbuf_out;
-    assign xfer_bus = membuf_out
         | IRbuf_out
-        | xferubuf_out;
+        | membuf_out;
     assign memory_bus.h = Dmbuf_out.h
         | PCmbuf_out.h
         | Tmbuf_out.h

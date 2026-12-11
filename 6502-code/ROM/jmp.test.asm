@@ -3,17 +3,15 @@
 ; 8000-fff9
 start_program_ROM:
 
-; Test jump absolute
-; Expect PC skips over trap (+6 bytes); 3 cycles
-jmp safe 
+; Jump absolute, skipping over trap
+jmp safe            ; expect PC=safe
 
 trap:
   jmp trap
 
 safe:
-; Test jump indirect
-; Expect PC jumps to trap address (-3 bytes); 5 cycles
-  jmp (trap_addr)
+; Jump indirect, back to trap
+  jmp (trap_addr)   ; expect PC=trap
 
 trap_addr:
   .word trap

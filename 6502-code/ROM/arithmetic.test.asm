@@ -47,111 +47,111 @@ end_mmio:
 start_program_ROM:
   ; Immediate. Only adc/sbc have immediate modes
 
-  adc #$00 ; Set Z, A = 0
-  adc #$ff ; Set N, A = 0xff
-  adc #$01 ; Set C/Z, A = 0x00
-  adc #$01 ; A = 0x02 (+1 more because C is set)
-  adc #$7e ; Set N/V, A = 0x80
+  adc #$00               ; expect A=$00 P=Z
+  adc #$ff               ; expect A=$ff P=N
+  adc #$01               ; expect A=$00 P=ZC
+  adc #$01               ; expect A=$02 ; +1 more because C is set
+  adc #$7e               ; expect A=$80 P=NV
 
-  sbc #$7f ; Set ZVC, A=0 (-1 because C is clear)
-  sbc #$01 ; Set N, Clear C (borrow required), A = 0xff
+  sbc #$7f               ; expect A=$00 P=VZC ; -1 because C is clear
+  sbc #$01               ; expect A=$ff P=N ; C clear, borrow required
 
   ; Zero-page
-  adc adc_zp_args + 0 ; Set ZC
-  clc
-  adc adc_zp_args + 1 ; Rest should match adc section
-  adc adc_zp_args + 2
+  adc adc_zp_args + 0    ; expect A=$00 P=ZC
+  clc                    ; expect A=$00 P=Z
+  adc adc_zp_args + 1    ; expect A=$ff P=N
+  adc adc_zp_args + 2    ; expect A=$00 P=ZC
   adc adc_zp_args + 3
-  adc adc_zp_args + 4
+  adc adc_zp_args + 4    ; expect A=$80 P=NV
 
-  sbc sbc_zp_args + 0 ; Should match sbc section
-  sbc sbc_zp_args + 1
+  sbc sbc_zp_args + 0    ; expect A=$00 P=VZC
+  sbc sbc_zp_args + 1    ; expect A=$ff P=N
 
-  inc adc_zp_args + 1 ; Set Z, M[1] = 0
-  dec adc_zp_args + 1 ; Set N, M[1] = 0xff
-  dec zp_zero ; Set N
-  inc zp_zero ; Set Z
+  inc adc_zp_args + 1    ; expect [$01]=$00 P=Z
+  dec adc_zp_args + 1    ; expect [$01]=$ff P=N
+  dec zp_zero            ; expect [$07]=$ff P=N
+  inc zp_zero            ; expect [$07]=$00 P=Z
 
   ; ZP, X
   ldx #$00 ; Make sure X is 0 before going in
   lda #$01 ; Clear Z
 
-  adc $1,X ; Set ZC
+  adc $1,X               ; expect A=$00 P=ZC
   clc
   inx
-  adc $0,X ; Rest should match adc section
-  adc $1,X
+  adc $0,X               ; expect A=$ff P=N
+  adc $1,X               ; expect A=$00 P=ZC
   adc $2,X 
-  adc $3,X 
+  adc $3,X               ; expect A=$80 P=NV
 
-  sbc sbc_zp_args - 1,X ; Should match sbc section
-  sbc sbc_zp_args + 0,X
+  sbc sbc_zp_args - 1,X  ; expect A=$00 P=VZC
+  sbc sbc_zp_args + 0,X  ; expect A=$ff P=N
 
-  inc adc_zp_args, X ; Set Z, M[1] = 0
-  dec adc_zp_args, X ; Set N, M[1] = 0xff
-  dec zp_zero - 1, X ; Set N
-  inc zp_zero - 1, X ; Set Z
+  inc adc_zp_args, X     ; expect [$01]=$00 P=Z
+  dec adc_zp_args, X     ; expect [$01]=$ff P=N
+  dec zp_zero - 1, X     ; expect [$07]=$ff P=N
+  inc zp_zero - 1, X     ; expect [$07]=$00 P=Z
 
   ; Absolute
   lda #$01 ; Clear Z
 
-  adc adc_abs_args + 1 ; Set ZC
+  adc adc_abs_args + 1   ; expect A=$00 P=ZC
   clc
-  adc adc_abs_args + 1 ; Rest should match adc section
-  adc adc_abs_args + 2
+  adc adc_abs_args + 1   ; expect A=$ff P=N
+  adc adc_abs_args + 2   ; expect A=$00 P=ZC
   adc adc_abs_args + 3
-  adc adc_abs_args + 4
+  adc adc_abs_args + 4   ; expect A=$80 P=NV
 
-  sbc sbc_abs_args + 0 ; Should match sbc section
-  sbc sbc_abs_args + 1
+  sbc sbc_abs_args + 0   ; expect A=$00 P=VZC
+  sbc sbc_abs_args + 1   ; expect A=$ff P=N
 
-  inc adc_abs_args + 1 ; Set Z, M[1] = 0
-  dec adc_abs_args + 1 ; Set N, M[1] = 0xff
-  dec abs_zero ; Set N
-  inc abs_zero ; Set Z
+  inc adc_abs_args + 1   ; expect [$0201]=$00 P=Z
+  dec adc_abs_args + 1   ; expect [$0201]=$ff P=N
+  dec abs_zero           ; expect [$0207]=$ff P=N
+  inc abs_zero           ; expect [$0207]=$00 P=Z
 
   ; Absolute, X
   ldx #$00 ; Make sure X is 0 before going in
   lda #$01 ; Clear Z
 
-  adc adc_abs_args + 1,X ; Set ZC
+  adc adc_abs_args + 1,X ; expect A=$00 P=ZC
   clc
   inx
-  adc adc_abs_args + 0,X ; Rest should match adc section
-  adc adc_abs_args + 1,X
+  adc adc_abs_args + 0,X ; expect A=$ff P=N
+  adc adc_abs_args + 1,X ; expect A=$00 P=ZC
   adc adc_abs_args + 2,X 
-  adc adc_abs_args + 3,X 
+  adc adc_abs_args + 3,X ; expect A=$80 P=NV
 
-  sbc sbc_abs_args - 1,X ; Should match sbc section
-  sbc sbc_abs_args + 0,X
+  sbc sbc_abs_args - 1,X ; expect A=$00 P=VZC
+  sbc sbc_abs_args + 0,X ; expect A=$ff P=N
 
-  inc adc_abs_args, X ; Set Z, M[1] = 0
-  dec adc_abs_args, X ; Set N, M[1] = 0xff
-  dec abs_zero - 1, X ; Set N
-  inc abs_zero - 1, X ; Set Z
+  inc adc_abs_args, X    ; expect [$0201]=$00 P=Z
+  dec adc_abs_args, X    ; expect [$0201]=$ff P=N
+  dec abs_zero - 1, X    ; expect [$0207]=$ff P=N
+  inc abs_zero - 1, X    ; expect [$0207]=$00 P=Z
 
   ; Page cross
-  adc adc_abs_args - 1, X
-  sbc adc_abs_args - 1, X
+  adc adc_abs_args - 1, X ; expect A=$00 ; crosses a page
+  sbc adc_abs_args - 1, X ; expect A=$ff ; crosses a page
 
   ; Absolute, Y
   ldy #$00 ; Make sure Y is 0 before going in
   lda #$01 ; Clear Z
 
-  adc adc_abs_args + 1,Y ; Set ZC
+  adc adc_abs_args + 1,Y ; expect A=$00 P=ZC
   clc
   iny
-  adc adc_abs_args + 0,Y ; Rest should match adc section
-  adc adc_abs_args + 1,Y
+  adc adc_abs_args + 0,Y ; expect A=$ff P=N
+  adc adc_abs_args + 1,Y ; expect A=$00 P=ZC
   adc adc_abs_args + 2,Y 
-  adc adc_abs_args + 3,Y 
+  adc adc_abs_args + 3,Y ; expect A=$80 P=NV
 
-  sbc sbc_abs_args - 1,Y ; Should match sbc section
-  sbc sbc_abs_args + 0,Y
+  sbc sbc_abs_args - 1,Y ; expect P=VZC
+  sbc sbc_abs_args + 0,Y ; expect A=$ff P=N
 
   ; Page cross
-  adc adc_abs_args - 1,Y
-  sbc adc_abs_args - 1,Y
+  adc adc_abs_args - 1,Y ; expect A=$00 ; crosses a page
+  sbc adc_abs_args - 1,Y ; expect A=$ff ; crosses a page
 
 trap:
   jmp trap

@@ -65,99 +65,99 @@ start_program_ROM:
   ; Immediate
 
   lda #$01
-  cmp #$01 ; CZ
-  cmp #$02 ; N
-  cmp #$00 ; C
+  cmp #$01               ; expect P=ZC
+  cmp #$02               ; expect P=N
+  cmp #$00               ; expect P=C
 
   ldx #$01
-  cpx #$01 ; CZ
-  cpx #$02 ; N
-  cpx #$00 ; C
+  cpx #$01               ; expect P=ZC
+  cpx #$02               ; expect P=N
+  cpx #$00               ; expect P=C
 
   ldy #$01
-  cpy #$01 ; CZ
-  cpy #$02 ; N
-  cpy #$00 ; C
+  cpy #$01               ; expect P=ZC
+  cpy #$02               ; expect P=N
+  cpy #$00               ; expect P=C
 
   ; ZP
 
   lda #$01
-  cmp $01 ; CZ
-  cmp $02 ; N
-  cmp $00 ; C
+  cmp $01                ; expect P=ZC
+  cmp $02                ; expect P=N
+  cmp $00                ; expect P=C
 
   ldx #$01
-  cpx $01 ; CZ
-  cpx $02 ; N
-  cpx $00 ; C
+  cpx $01                ; expect P=ZC
+  cpx $02                ; expect P=N
+  cpx $00                ; expect P=C
 
   ldy #$01
-  cpy $01 ; CZ
-  cpy $02 ; N
-  cpy $00 ; C
+  cpy $01                ; expect P=ZC
+  cpy $02                ; expect P=N
+  cpy $00                ; expect P=C
 
   ; Absolute (After this, we're done with cpx/cpy)
 
   lda #$01
-  cmp $0201 ; CZ
-  cmp $0202 ; N
-  cmp $0200 ; C
+  cmp $0201              ; expect P=ZC
+  cmp $0202              ; expect P=N
+  cmp $0200              ; expect P=C
 
   ldx #$01
-  cpx $0201 ; CZ
-  cpx $0202 ; N
-  cpx $0200 ; C
+  cpx $0201              ; expect P=ZC
+  cpx $0202              ; expect P=N
+  cpx $0200              ; expect P=C
 
   ldy #$01
-  cpy $0201 ; CZ
-  cpy $0202 ; N
-  cpy $0200 ; C
+  cpy $0201              ; expect P=ZC
+  cpy $0202              ; expect P=N
+  cpy $0200              ; expect P=C
 
   ; ZP, X
 
   lda #$01
-  cmp zp_x_00 + $01 - 1,X ; CZ
-  cmp zp_x_00 + $02 - 1,X ; N
-  cmp zp_x_00 + $00 - 1,X ; C
+  cmp zp_x_00 + $01 - 1,X ; expect P=ZC
+  cmp zp_x_00 + $02 - 1,X ; expect P=N
+  cmp zp_x_00 + $00 - 1,X ; expect P=C
 
   ; Absolute, X
   
   lda #$01
-  cmp ram_00 + $01 - 1,X ; CZ
-  cmp ram_00 + $02 - 1,X ; N
-  cmp ram_00 + $00 - 1,X ; C
+  cmp ram_00 + $01 - 1,X ; expect P=ZC
+  cmp ram_00 + $02 - 1,X ; expect P=N
+  cmp ram_00 + $00 - 1,X ; expect P=C
 
   ; Page cross
   ldx #$02
-  cmp program_RAM - 1,X ; CZ
+  cmp program_RAM - 1,X  ; expect P=ZC ; crosses a page
 
   ; Absolute, Y
   
   lda #$01
-  cmp ram_00 + $01 - 1,Y ; CZ
-  cmp ram_00 + $02 - 1,Y ; N
-  cmp ram_00 + $00 - 1,Y ; C
+  cmp ram_00 + $01 - 1,Y ; expect P=ZC
+  cmp ram_00 + $02 - 1,Y ; expect P=N
+  cmp ram_00 + $00 - 1,Y ; expect P=C
 
   ; Page cross
   ldy #$02
-  cmp program_RAM - 1,Y ; CZ
+  cmp program_RAM - 1,Y  ; expect P=ZC ; crosses a page
 
   ; (Indirect, X)
   ldx #$01
-  cmp (x_ptr_01 - 1,X) ; CZ
-  cmp (x_ptr_02 - 1,X) ; N
-  cmp (x_ptr_00 - 1,X) ; C
+  cmp (x_ptr_01 - 1,X)   ; expect P=ZC
+  cmp (x_ptr_02 - 1,X)   ; expect P=N
+  cmp (x_ptr_00 - 1,X)   ; expect P=C
 
   ; (Indirect), Y
   ; y_ptr_00_minus_1
   ldy #$01
-  cmp (y_ptr_01_minus_1),Y ; CZ
-  cmp (y_ptr_02_minus_1),Y ; N
-  cmp (y_ptr_00_minus_1),Y ; C
+  cmp (y_ptr_01_minus_1),Y ; expect P=ZC
+  cmp (y_ptr_02_minus_1),Y ; expect P=N
+  cmp (y_ptr_00_minus_1),Y ; expect P=C
 
   ; Page cross
   ldy #$03
-  cmp (y_ptr_01_minus_3),Y ; CZ
+  cmp (y_ptr_01_minus_3),Y ; expect P=ZC ; crosses a page
 
 trap:
   jmp trap

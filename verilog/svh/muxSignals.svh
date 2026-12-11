@@ -70,7 +70,7 @@ typedef enum logic {
 } p_mux_src;
 
 typedef enum logic { 
-	irSel_xfer_bus = 0, 
+	irSel_data_bus = 0, 
 	irSel_ctl_irvect = 1 
 } ir_mux_src;
 

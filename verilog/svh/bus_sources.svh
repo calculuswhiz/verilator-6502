@@ -14,10 +14,10 @@ typedef enum {
   db_src_TLd,
   db_src_THd,
   db_src_Pd,
-  db_src_xferd
+  db_src_memd
 } data_bus_source_t;
 
-// xfer source is already covered by the read/write function
+// memd source is already covered by the read/write function
 
 typedef enum {
   NONE_h, Spagem, PCHm, DHm, THm, IRQH
