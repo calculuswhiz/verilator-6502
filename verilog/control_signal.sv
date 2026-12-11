@@ -8,7 +8,7 @@ module control_signal
 	input clk,
 
 	input PFlags P_in,
-	input [7:0] IR_in,
+	input opcode_t IR_in,
 	input alu_flags_t alu_flags_in,
 	input ALUA_sign,
 	input [7:0] mem_data,
@@ -74,6 +74,10 @@ module control_signal
 	output page_invalid_state_t page_invalid_state,
 	output logic [7:0] next_state_path
 );
+
+	// For states below $100, the fields of the opcode they're named after
+	opcode_t state_opcode;
+	assign state_opcode = state[7:0];
 
 	function void setWriteMem();
 		mem_rW = 0;
@@ -215,26 +219,26 @@ module control_signal
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 	endfunction
 
-	// The group-01 opcodes (xxx_xx01) pick their operation with bits 7-5:
-	// ORA AND EOR ADC (STA) LDA CMP SBC. The operand is on the data bus.
-	function void do_group1(logic [2:0] op);
-		case (op)
-			3'b000: do_a_op(alu_ora, '{N: 1, V: 0, Z: 1, C: 0});
-			3'b001: do_a_op(alu_and, '{N: 1, V: 0, Z: 1, C: 0});
-			3'b010: do_a_op(alu_eor, '{N: 1, V: 0, Z: 1, C: 0});
-			3'b011: begin
+	// The group-1 read ops, picked by the opcode's op field. The operand is
+	// on the data bus.
+	function void do_group1(opcode_t opcode);
+		case (group1_op_t'(opcode.op))
+			g1_ora: do_a_op(alu_ora, '{N: 1, V: 0, Z: 1, C: 0});
+			g1_and: do_a_op(alu_and, '{N: 1, V: 0, Z: 1, C: 0});
+			g1_eor: do_a_op(alu_eor, '{N: 1, V: 0, Z: 1, C: 0});
+			g1_adc: begin
 				do_a_op(alu_adc, '{N: 1, V: 1, Z: 1, C: 1});
 				C_ctl = P_in.C;
 			end
-			3'b101: do_load('{A: 1, X: 0, Y: 0});
-			3'b110: do_compare(aluSel_a_A);
+			g1_lda: do_load('{A: 1, X: 0, Y: 0});
+			g1_cmp: do_compare(aluSel_a_A);
 			// SBC is ADC of the inverted operand
-			3'b111: begin
+			g1_sbc: begin
 				do_a_op(alu_adc, '{N: 1, V: 1, Z: 1, C: 1});
 				C_ctl = P_in.C;
 				b_invert = 1;
 			end
-			default: $error("Not a group-01 read op %x", op);
+			default: $error("Not a group-1 read op %x", opcode);
 		endcase
 	endfunction
 
@@ -299,42 +303,41 @@ module control_signal
 		to step 2.
 	*/
 	function automatic bit is_uo_rmw();
-		return IR_in[1:0] == 2'b11;
+		return IR_in.group == group_uo;
 	endfunction
 
 	function void do_group2_modify(bit operand_in_DL);
 		let opnd_a = operand_in_DL ? aluSel_a_DL : aluSel_a_TL;
 		let opnd_b = operand_in_DL ? aluSel_b_DL : aluSel_b_TL;
 		let set_nz = ~is_uo_rmw();
-		case (IR_in[7:5])
+		let op = group2_op_t'(IR_in.op);
+		let is_shift = op inside {g2_asl, g2_rol, g2_lsr, g2_ror};
+		case (op)
 			// ASL: M + M
-			3'b000: do_alu(alu_adc, opnd_a, opnd_b);
+			g2_asl: do_alu(alu_adc, opnd_a, opnd_b);
 			// ROL: M + M + C
-			3'b001: begin
+			g2_rol: begin
 				do_alu(alu_adc, opnd_a, opnd_b);
 				C_ctl = P_in.C;
 			end
-			// LSR
-			3'b010: do_alu(alu_ror, opnd_a, opnd_b);
-			// ROR
-			3'b011: begin
+			g2_lsr: do_alu(alu_ror, opnd_a, opnd_b);
+			g2_ror: begin
 				do_alu(alu_ror, opnd_a, opnd_b);
 				C_ctl = P_in.C;
 			end
 			// DEC: M + ~1 + 1
-			3'b110: begin
+			g2_dec: begin
 				do_alu(alu_adc, opnd_a, aluSel_b_1);
 				b_invert = 1;
 				C_ctl = 1;
 			end
-			// INC
-			3'b111: do_alu(alu_adc, opnd_a, aluSel_b_1);
+			g2_inc: do_alu(alu_adc, opnd_a, aluSel_b_1);
 			default:
 				$error("Not a read-modify-write op %x", IR_in);
 		endcase
-		// Shifts (IR[7] clear) set C; unofficial DEC and INC set nothing
-		if (set_nz | ~IR_in[7])
-			mask_alu_p('{N: set_nz, V: 0, Z: set_nz, C: ~IR_in[7]});
+		// Shifts set C; unofficial DEC and INC set nothing
+		if (set_nz | is_shift)
+			mask_alu_p('{N: set_nz, V: 0, Z: set_nz, C: is_shift});
 		if (operand_in_DL) begin
 			DLmux_sel = dlSel_ALU_out;
 			DL_ld = 1;
@@ -346,10 +349,10 @@ module control_signal
 	endfunction
 
 	function void do_uo_rmw_combine();
-		if (IR_in[7:6] == 2'b10)
+		if (group1_op_t'(IR_in.op) inside {g1_sta, g1_lda})
 			$error("Not an unofficial read-modify-write op %x", IR_in);
 		else
-			do_group1(IR_in[7:5]);
+			do_group1(IR_in);
 	endfunction
 
 	// M = A AND X
@@ -520,12 +523,7 @@ module control_signal
 					do_uo_rmw_combine();
 			end
 			BRANCH_CHECK: begin
-				let branch_taken =
-					(IR_in[7] & ~IR_in[6] & ~(IR_in[5] ^ P_in.C))
-					| (IR_in[7] & IR_in[6] & ~(IR_in[5] ^ P_in.Z))
-					| (~IR_in[7] & IR_in[6] & ~(IR_in[5] ^ P_in.V))
-					| (~IR_in[7] & ~IR_in[6] & ~(IR_in[5] ^ P_in.N));
-				if (branch_taken) begin
+				if (is_branch_taken(IR_in, P_in)) begin
 					IR_ld = 1;
 					setReadMem();
 					setMemBusSource(PCHm, ALUm);
@@ -776,7 +774,7 @@ module control_signal
 			ORA_IMM, AND_IMM, EOR_IMM, ADC_IMM,
 			LDA_IMM, CMP_IMM, SBC_IMM, SBC_IMM_U: begin
 				fetchAddressOpcode();
-				do_group1(state[7:5]);
+				do_group1(state_opcode);
 			end
 			CPX_IMM: begin
 				fetchAddressOpcode();
@@ -822,28 +820,36 @@ module control_signal
 			ASL_ACC: begin
 				do_asl_acc();
 			end
-			CLC_IMP, CLD_IMP, CLI_IMP, CLV_IMP: begin
-				ctl_pvect.C &= state[7:5] != 3'b000;
-				ctl_pvect.D &= state[7:5] != 3'b110;
-				ctl_pvect.I &= state[7:5] != 3'b010;
-				ctl_pvect.V &= state[7:5] != 3'b101;
+			CLC_IMP, CLD_IMP, CLI_IMP, CLV_IMP,
+			SEC_IMP, SED_IMP, SEI_IMP: begin
+				case (state)
+					CLC_IMP: ctl_pvect.C = 0;
+					SEC_IMP: ctl_pvect.C = 1;
+					CLD_IMP: ctl_pvect.D = 0;
+					SED_IMP: ctl_pvect.D = 1;
+					CLI_IMP: ctl_pvect.I = 0;
+					SEI_IMP: ctl_pvect.I = 1;
+					CLV_IMP: ctl_pvect.V = 0;
+					default: ;
+				endcase
 				P_ld = 1;
 			end
 			DEX_IMP, DEY_IMP: begin
-				// Technically bits 6 and 2, but in this scope, it doesn't matter.
-				do_alu(alu_adc, state[6] ? aluSel_a_X : aluSel_a_Y, aluSel_b_1);
+				let to_x = state == DEX_IMP;
+				do_alu(alu_adc, to_x ? aluSel_a_X : aluSel_a_Y, aluSel_b_1);
 				b_invert = 1;
 				C_ctl = 1'b1;
 				setDataBusSource(db_src_ALUd);
-				X_ld = state[6];
-				Y_ld = ~state[6];
+				X_ld = to_x;
+				Y_ld = ~to_x;
 				mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 			end
 			INX_IMP, INY_IMP: begin
-				do_alu(alu_adc, state[5] ? aluSel_a_X : aluSel_a_Y, aluSel_b_1);
+				let to_x = state == INX_IMP;
+				do_alu(alu_adc, to_x ? aluSel_a_X : aluSel_a_Y, aluSel_b_1);
 				setDataBusSource(db_src_ALUd);
-				X_ld = state[5];
-				Y_ld = ~state[5];
+				X_ld = to_x;
+				Y_ld = ~to_x;
 				mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 			end
 			LSR_ACC: begin
@@ -863,12 +869,6 @@ module control_signal
 			ROR_ACC: begin
 				do_lsr_acc();
 				C_ctl = P_in.C;
-			end
-			SEC_IMP, SED_IMP, SEI_IMP: begin
-				ctl_pvect.C |= state[7:5] == 3'b001;
-				ctl_pvect.D |= state[7:5] == 3'b111;
-				ctl_pvect.I |= state[7:5] == 3'b011;
-				P_ld = 1;
 			end
 			TAX_IMP: begin
 				setDataBusSource(db_src_A);
@@ -912,7 +912,7 @@ module control_signal
 				fix_page_if_indexed();
 				setReadMem();
 				setMemBusSource(DHm, DLm);
-				do_group1(state[7:5]);
+				do_group1(state_opcode);
 			end
 			BIT_ZPG, BIT_ABS: begin
 				setReadMem();
@@ -924,12 +924,11 @@ module control_signal
 				ctl_pvect.V = mem_data[6];
 				mask_alu_p('{N: 0, V: 0, Z: 1, C: 0});
 			end
-			// CPX is $Ex, CPY is $Cx
 			CPX_ZPG, CPX_ABS, CPY_ZPG, CPY_ABS: begin
 				page_invalid_state = page_normal;
 				setReadMem();
 				setMemBusSource(DHm, DLm);
-				do_compare(state[5] ? aluSel_a_X : aluSel_a_Y);
+				do_compare(state inside {CPX_ZPG, CPX_ABS} ? aluSel_a_X : aluSel_a_Y);
 			end
 			// UO. Read the operand like LDA would, but keep nothing
 			NOP_ABXa, NOP_ABXb, NOP_ABXc, NOP_ABXd, NOP_ABXe, NOP_ABXf,
@@ -987,12 +986,13 @@ module control_signal
 			STY_ZPG, STY_ZPX, STY_ABS: begin
 				setWriteMem();
 				setMemBusSource(DHm, DLm);
-				if (~state[1] & state[0])
-					setDataBusSource(db_src_A);
-				else if (state[1] & !state[0])
-					setDataBusSource(db_src_X);
-				else if (~state[1] & ~state[0])
-					setDataBusSource(db_src_Y);
+				// STA is in group 1, STX in group 2, STY in group 0
+				case (state_opcode.group)
+					group_1: setDataBusSource(db_src_A);
+					group_2: setDataBusSource(db_src_X);
+					group_0: setDataBusSource(db_src_Y);
+					default: ;
+				endcase
 			end
 			// UO
 			SAX_ZPG, SAX_ZPY, SAX_ABS: begin
@@ -1016,7 +1016,7 @@ module control_signal
 				page_invalid_state = page_normal;
 				setReadMem();
 				setMemBusSource(THm, TLm);
-				do_group1(state[7:5]);
+				do_group1(state_opcode);
 			end
 			STA_XID: begin
 				page_invalid_state = page_normal;
@@ -1047,7 +1047,7 @@ module control_signal
 				else begin
 					setReadMem();
 					setMemBusSource(THm, TLm);
-					do_group1(state[7:5]);
+					do_group1(state_opcode);
 				end
 			end
 			STA_IDY: begin

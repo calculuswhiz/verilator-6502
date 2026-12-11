@@ -5,7 +5,7 @@ module control_state
 (
 	input forceReset_n,
 	input clk,
-	input [7:0] IR_in,
+	input opcode_t IR_in,
 	/* verilator lint_off UNUSEDSIGNAL */
 	// Not all bits used by CPU in 6502
 	input PFlags P_in,
@@ -25,12 +25,8 @@ module control_state
 
 	cpu_state next_state;
 
-	// Uses IR's branch opcode bits against P. Only meaningful in branch states.
-	wire branch_taken =
-		(IR_in[7] & ~IR_in[6] & ~(IR_in[5] ^ P_in.C))
-		| (IR_in[7] & IR_in[6] & ~(IR_in[5] ^ P_in.Z))
-		| (~IR_in[7] & IR_in[6] & ~(IR_in[5] ^ P_in.V))
-		| (~IR_in[7] & ~IR_in[6] & ~(IR_in[5] ^ P_in.N));
+	// Only meaningful in branch states
+	wire branch_taken = is_branch_taken(IR_in, P_in);
 
 	// Opcode is fetched in these cases (mirrors the decode branch below).
 	assign sync = state == fetch

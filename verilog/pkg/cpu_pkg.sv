@@ -54,4 +54,51 @@ package cpu_pkg;
 		page_dec = 2
 	} page_invalid_state_t;
 
+	// An opcode's low two bits (cc) pick its group
+	typedef enum logic [1:0] {
+		// Branches, flags, stack, jumps, and STY LDY CPY CPX
+		group_0 = 2'b00,
+		// ORA AND EOR ADC STA LDA CMP SBC
+		group_1 = 2'b01,
+		// ASL ROL LSR ROR STX LDX DEC INC
+		group_2 = 2'b10,
+		// Unofficial: mostly a group-2 op followed by the group-1 op
+		group_uo = 2'b11
+	} opcode_group_t;
+
+	// The aaabbbcc fields of an opcode
+	typedef struct packed {
+		// aaa: the operation within the group
+		logic [2:0] op;
+		// bbb: mostly the addressing mode. opcode_info() decodes it.
+		logic [2:0] mode;
+		opcode_group_t group;
+	} opcode_t;
+
+	// Operations (aaa) of group 1, and of the unofficial ops' second step
+	typedef enum logic [2:0] {
+		g1_ora, g1_and, g1_eor, g1_adc, g1_sta, g1_lda, g1_cmp, g1_sbc
+	} group1_op_t;
+
+	// Operations (aaa) of group 2, and of the unofficial ops' first step
+	typedef enum logic [2:0] {
+		g2_asl, g2_rol, g2_lsr, g2_ror, g2_stx, g2_ldx, g2_dec, g2_inc
+	} group2_op_t;
+
+	// Branches are xxy1_0000: xx picks the flag (N V C Z), and the branch is
+	// taken when that flag equals y.
+	/* verilator lint_off UNUSEDSIGNAL */
+	// Reads only the op field and four of the flags
+	function automatic logic is_branch_taken(opcode_t opcode, PFlags p);
+	/* verilator lint_on UNUSEDSIGNAL */
+		logic flag;
+		unique case (opcode.op[2:1])
+			2'b00: flag = p.N;
+			2'b01: flag = p.V;
+			2'b10: flag = p.C;
+			2'b11: flag = p.Z;
+		endcase
+		return flag == opcode.op[0];
+	endfunction
+
 endpackage
