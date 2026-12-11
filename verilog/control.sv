@@ -80,11 +80,6 @@ module control (
 	// Source select. IR_out or mem_data.
 	logic [7:0] next_state_path;
 
-	initial begin
-		state = boot_1;
-		page_invalid_state = page_normal;
-	end
-
 	control_signal CtlSignal(
 		.P_in(P_in), .IR_in(IR_in),
 		.alu_flags_in(alu_flags_in),

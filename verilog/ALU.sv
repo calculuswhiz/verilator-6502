@@ -43,7 +43,7 @@ module ALU (
 	wire [8:0] b_prime = {1'b0, (b_invert ? ~b : b)};
 	logic [8:0] b_2_prime;
 
-	always @(b_prime, operation, carryIn) begin
+	always_comb begin
 		case (operation)
 			alu_slo:
 				b_2_prime = {b_prime[7:0], 1'b0};
@@ -62,7 +62,9 @@ module ALU (
 
 	logic [8:0] result;
 
-	always @(a, carryIn, b_2_prime, operation) begin
+	// Part of the control -> ALU -> flags -> control loop (see topLevel's alu_flags)
+	/* verilator lint_off UNOPTFLAT */
+	always_comb begin
 		case (operation)
 			alu_adc, alu_rra:
 				result = 9'(a) + b_2_prime + 9'(carryIn);
@@ -77,6 +79,7 @@ module ALU (
 			default:
 				result = 9'(a);
 		endcase
+	/* verilator lint_on UNOPTFLAT */
 
 		// From NESDEV +: (result ^ A) & (result ^ memory) & $80
 		// From NESDEV -: (result ^ A) & (result ^ ~memory) & $80
