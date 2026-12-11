@@ -81,6 +81,7 @@ module control (
 	logic [7:0] next_state_path;
 
 	control_signal CtlSignal(
+		.clk(clk),
 		.P_in(P_in), .IR_in(IR_in),
 		.alu_flags_in(alu_flags_in),
 		.ALUA_sign(ALUA_sign),

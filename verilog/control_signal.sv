@@ -8,6 +8,8 @@ typedef enum { d, t, s, pc } addressor_t;
 
 /** Generates control signals */
 module control_signal (
+	input clk,
+
 	input PFlags P_in,
 	input [7:0] IR_in,
 	input alu_flags_t alu_flags_in,
@@ -70,12 +72,9 @@ module control_signal (
 
 	output logic mem_rW,
 
-	// Latched in the decode block below, which also reads it
-	/* verilator lint_off PROCASSINIT */
-	/* verilator lint_off UNOPTFLAT */
-	output page_invalid_state_t page_invalid_state = page_normal,
-	/* verilator lint_on UNOPTFLAT */
-	/* verilator lint_on PROCASSINIT */
+	// Whether the address being indexed crossed a page, and which way. Set by
+	// the states that index; the rest keep the last value (see page_held).
+	output page_invalid_state_t page_invalid_state,
 	output logic [7:0] next_state_path
 );
 
@@ -371,9 +370,17 @@ module control_signal (
 		setDataBusSource(db_src_ALUd);
 	endfunction
 
-	// A latch, not plain combinational logic: page_invalid_state keeps its
-	// value in states that don't assign it.
-	always_latch begin
+	// page_invalid_state as of the end of the last cycle. States that don't
+	// compute a new one carry this forward, so it lasts until the next
+	// indexing state overwrites it. Power-on value, before any reset:
+	/* verilator lint_off PROCASSINIT */
+	page_invalid_state_t page_held = page_normal;
+	/* verilator lint_on PROCASSINIT */
+
+	always_ff @(posedge clk)
+		page_held <= page_invalid_state;
+
+	always_comb begin
 		/* Default output assignments */
 		ctl_pvect = P_in;
 		ctl_irvect = 8'h00;
@@ -438,9 +445,8 @@ module control_signal (
 		// Carry control
 		C_ctl = 0;
 
-		/* Don't do 
-			page_invalid_state = page_normal; 
-			We want it to carry across states until reset */
+		// Carry the page state across states until an indexing state sets it
+		page_invalid_state = page_held;
 
 		/* State actions: */
 		case (state)

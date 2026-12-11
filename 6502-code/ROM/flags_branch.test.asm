@@ -78,7 +78,12 @@ c7:
 bcs d0              ; expect cycles=4
 d1: beq d2          ; expect cycles=4
 d3: bmi d4          ; expect cycles=4
-d5: bvs trap        ; expect cycles=4
+d5: bvs e0          ; expect cycles=4
+
+; Backward targets, reached from page $81 below
+e1: jmp e2
+e3: jmp e4
+e5: jmp e6
 
 page_pad:
   .dsb $8100 - page_pad
@@ -91,6 +96,12 @@ c6: jmp c7
 d0: jmp d1
 d2: jmp d3
 d4: jmp d5
+
+; Taken backward across a page, into $80. C, N and V are still set.
+e0: bcs e1          ; expect cycles=4 PC=e1
+e2: bmi e3          ; expect cycles=4 PC=e3
+e4: bvs e5          ; expect cycles=4 PC=e5
+e6: jmp trap
 
 trap:
   jmp trap
