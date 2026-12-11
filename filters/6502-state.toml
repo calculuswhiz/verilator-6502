@@ -1,4 +1,4 @@
-# Please add more if you update opCodeHex.sv
+# Please add more if you update cpu_state_pkg.sv
 # On mac, copy to ~/Library/Application Support/org.surfer-project.surfer/mappings
 0x069 ADC_IMM
 0x029 AND_IMM

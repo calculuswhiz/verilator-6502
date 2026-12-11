@@ -87,23 +87,28 @@ generate_sverilog :: proc(parsed: [dynamic]Opcode, script_dir: string) {
 	sb := strings.builder_make()
 	defer strings.builder_destroy(&sb)
 
-	strings.write_string(&sb, "/* GENERATED (generateOpcodeConstants.odin) - DO NOT EDIT */\n")
-	strings.write_string(&sb, "`ifndef OP_CODE_HEX_SV\n")
-	strings.write_string(&sb, "`define OP_CODE_HEX_SV\n\n")
-	strings.write_string(&sb, "typedef enum logic [11:0] {\n")
+	strings.write_string(
+		&sb,
+		"/* GENERATED (generateOpcodeConstants.odin) from scripts/cpu_states.cfg - DO NOT EDIT */\n",
+	)
+	strings.write_string(
+		&sb,
+		"// Every control state. States below $100 are named after their opcode.\n",
+	)
+	strings.write_string(&sb, "package cpu_state_pkg;\n\n")
+	strings.write_string(&sb, "\ttypedef enum logic [11:0] {\n")
 
 	for opcode, i in parsed {
 		if i > 0 {
 			strings.write_string(&sb, ",\n")
 		}
-		fmt.sbprintf(&sb, "\t%v = 12'h%v", opcode.name, opcode.value)
+		fmt.sbprintf(&sb, "\t\t%v = 12'h%v", opcode.name, opcode.value)
 	}
 
-	strings.write_string(&sb, "\n} cpu_state;\n")
-	strings.write_string(&sb, "`endif\n")
+	strings.write_string(&sb, "\n\t} cpu_state;\n\nendpackage\n")
 
 	output_path :=
-		filepath.join({script_dir, "verilog/svh/opCodeHex.svh"}) or_else panic("Cannot join")
+		filepath.join({script_dir, "verilog/pkg/cpu_state_pkg.sv"}) or_else panic("Cannot join")
 	os.write_entire_file(output_path, sb.buf[:]) or_else panic("Cannot write")
 }
 
@@ -127,7 +132,7 @@ generate_toml :: proc(parsed: [dynamic]Opcode, script_dir: string) {
 	sb := strings.builder_make()
 	defer strings.builder_destroy(&sb)
 
-	strings.write_string(&sb, "# Please add more if you update opCodeHex.sv\n")
+	strings.write_string(&sb, "# Please add more if you update cpu_state_pkg.sv\n")
 	strings.write_string(
 		&sb,
 		"# On mac, copy to ~/Library/Application Support/org.surfer-project.surfer/mappings\n",
@@ -195,7 +200,7 @@ contains :: proc(list: []string, s: string) -> bool {
 	return false
 }
 
-// Writes verilog/svh/opCodeInfo.svh: for every opcode, its addressing mode,
+// Writes verilog/pkg/opcode_info_pkg.sv: for every opcode, its addressing mode,
 // what it does with its operand, and the opcode that redoes an indexed access
 // once the page is fixed. control_state.sv derives its transitions from these.
 generate_opcode_info :: proc(script_dir: string) {
@@ -278,39 +283,40 @@ generate_opcode_info :: proc(script_dir: string) {
 	strings.write_string(
 		&sb,
 		`/* GENERATED (generateOpcodeConstants.odin) from scripts/6502_opcode_table.csv - DO NOT EDIT */
-`+"`"+`ifndef OP_CODE_INFO_SV
-`+"`"+`define OP_CODE_INFO_SV
+// Addressing mode and memory access of every opcode. control_state.sv
+// derives its transitions from these.
+package opcode_info_pkg;
 
-// How an opcode reaches its operand. Accumulator ops count as implied.
-typedef enum logic [3:0] {
-	mode_none, // Not implemented: JAM and the unstable SHA/SHX/SHY/TAS/LAS
-	mode_imp, mode_imm, mode_rel,
-	mode_zpg, mode_zpx, mode_zpy,
-	mode_abs, mode_abx, mode_aby, mode_ind,
-	mode_xid, mode_idy
-} addr_mode_t;
+	// How an opcode reaches its operand. Accumulator ops count as implied.
+	typedef enum logic [3:0] {
+		mode_none, // Not implemented: JAM and the unstable SHA/SHX/SHY/TAS/LAS
+		mode_imp, mode_imm, mode_rel,
+		mode_zpg, mode_zpx, mode_zpy,
+		mode_abs, mode_abx, mode_aby, mode_ind,
+		mode_xid, mode_idy
+	} addr_mode_t;
 
-// What an opcode does with the memory its operand points at
-typedef enum logic [1:0] {
-	access_none, access_read, access_write, access_rmw
-} access_t;
+	// What an opcode does with the memory its operand points at
+	typedef enum logic [1:0] {
+		access_none, access_read, access_write, access_rmw
+	} access_t;
 
-typedef struct packed {
-	addr_mode_t mode;
-	access_t access;
-	// abs,X / abs,Y / (zp),Y: the same instruction's abs or (zp,X) opcode,
-	// which redoes the access once the high byte is fixed. Otherwise 0.
-	logic [7:0] fixup;
-} opcode_info_t;
+	typedef struct packed {
+		addr_mode_t mode;
+		access_t access;
+		// abs,X / abs,Y / (zp),Y: the same instruction's abs or (zp,X) opcode,
+		// which redoes the access once the high byte is fixed. Otherwise 0.
+		logic [7:0] fixup;
+	} opcode_info_t;
 
-function automatic opcode_info_t opcode_info(logic [7:0] opcode);
-	case (opcode)
+	function automatic opcode_info_t opcode_info(logic [7:0] opcode);
+		case (opcode)
 `,
 	)
 	for e, op in entries {
 		fmt.sbprintf(
 			&sb,
-			"\t\t8'h%02x: return '{{mode_%v, %v, 8'h%02x}}; // %v\n",
+			"\t\t\t8'h%02x: return '{{mode_%v, %v, 8'h%02x}}; // %v\n",
 			op,
 			e.mode,
 			access_of(e),
@@ -318,9 +324,9 @@ function automatic opcode_info_t opcode_info(logic [7:0] opcode);
 			e.source,
 		)
 	}
-	strings.write_string(&sb, "\tendcase\nendfunction\n\n`endif\n")
+	strings.write_string(&sb, "\t\tendcase\n\tendfunction\n\nendpackage\n")
 
 	output_path :=
-		filepath.join({script_dir, "verilog/svh/opCodeInfo.svh"}) or_else panic("Cannot join")
+		filepath.join({script_dir, "verilog/pkg/opcode_info_pkg.sv"}) or_else panic("Cannot join")
 	os.write_entire_file(output_path, sb.buf[:]) or_else panic("Cannot write")
 }
