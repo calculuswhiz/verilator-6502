@@ -105,7 +105,30 @@ generate_sverilog :: proc(parsed: [dynamic]Opcode, script_dir: string) {
 		fmt.sbprintf(&sb, "\t\t%v = 12'h%v", opcode.name, opcode.value)
 	}
 
-	strings.write_string(&sb, "\n\t} cpu_state;\n\nendpackage\n")
+	strings.write_string(&sb, "\n\t} cpu_state;\n\n")
+	strings.write_string(
+		&sb,
+		`	// The state named after an opcode
+	function automatic cpu_state opcode_state(logic [7:0] opcode);
+		return cpu_state'({4'h0, opcode});
+	endfunction
+
+	/* verilator lint_off UNUSEDSIGNAL */
+	// Each reads only part of the state
+	// Whether a state is named after an opcode (one below $100)
+	function automatic logic is_opcode_state(cpu_state state);
+		return state[11:8] == 4'h0;
+	endfunction
+
+	// The opcode a state is named after. Only meaningful for opcode states.
+	function automatic logic [7:0] opcode_of(cpu_state state);
+		return state[7:0];
+	endfunction
+	/* verilator lint_on UNUSEDSIGNAL */
+
+endpackage
+`,
+	)
 
 	output_path :=
 		filepath.join({script_dir, "verilog/pkg/cpu_state_pkg.sv"}) or_else panic("Cannot join")

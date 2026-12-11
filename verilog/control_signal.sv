@@ -77,7 +77,7 @@ module control_signal
 
 	// For states below $100, the fields of the opcode they're named after
 	opcode_t state_opcode;
-	assign state_opcode = state[7:0];
+	assign state_opcode = opcode_of(state);
 
 	function void setWriteMem();
 		mem_rW = 0;
@@ -114,7 +114,7 @@ module control_signal
 	// index crossed, if any. Every other mode clears the page state, so it
 	// doesn't carry into later instructions.
 	function void fix_page_if_indexed();
-		case (opcode_info(state[7:0]).mode)
+		case (opcode_info(opcode_of(state)).mode)
 			mode_abx, mode_aby: fix_page_addressor();
 			default: page_invalid_state = page_normal;
 		endcase

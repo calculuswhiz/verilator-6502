@@ -43,12 +43,12 @@ module control_state
 	opcode_info_t current;
 	assign fetched = opcode_info(next_state_path);
 	assign ir = opcode_info(IR_in);
-	assign current = opcode_info(state[7:0]);
+	assign current = opcode_info(opcode_of(state));
 
 	// Leaves an addressing state for the opcode itself, or for the extra read
 	// cycle a read-modify-write needs first.
 	function automatic cpu_state to_opcode_unless_rmw(cpu_state rmw_state);
-		return ir.access == access_rmw ? rmw_state : (cpu_state)'({4'h0, IR_in});
+		return ir.access == access_rmw ? rmw_state : opcode_state(IR_in);
 	endfunction
 
 	function automatic cpu_state unexpected(string where);
@@ -68,9 +68,9 @@ module control_state
 			mode_abx, mode_aby, mode_idy:
 				case (current.access)
 					access_read:
-						return page_invalid_state != page_normal ? (cpu_state)'({4'h0, current.fixup}) : fetch;
+						return page_invalid_state != page_normal ? opcode_state(current.fixup) : fetch;
 					access_write:
-						return current.mode == mode_idy ? (cpu_state)'({4'h0, current.fixup}) : fetch;
+						return current.mode == mode_idy ? opcode_state(current.fixup) : fetch;
 					access_rmw:
 						return current.mode == mode_idy ? IDY_W : ABSOLUTE_W;
 					default:
@@ -91,7 +91,7 @@ module control_state
 
 	// The first state of a freshly fetched opcode
 	function automatic cpu_state decode();
-		let opcode = (cpu_state)'({4'h0, next_state_path});
+		let opcode = opcode_state(next_state_path);
 		case (opcode)
 			JSR_ABS: return JSR_ABS_1;
 			BRK_IMP: return BRK_IMP_1;
@@ -120,8 +120,8 @@ module control_state
 	endfunction
 
 	always_ff @(negedge clk) begin
-		let ir_opcode = (cpu_state)'({4'h0, IR_in});
-		if (state[11:8] == 4'h0)
+		let ir_opcode = opcode_state(IR_in);
+		if (is_opcode_state(state))
 			next_state <= after_opcode();
 		else case (state)
 			boot_1: next_state <= boot_2;
