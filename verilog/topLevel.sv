@@ -383,49 +383,15 @@ module topLevel
 
 	// #region CTL
 
+	// .* connects the remaining ports to the signals of the same name
 	control CTL(
-		.forceReset_n(forceReset_n),
-		.clk(clk),
+		.*,
 		.P_in(P_out),
 		.IR_in(IR_out),
 		.alu_flags_in(alu_flags),
 		.ALUA_sign(ALU_Amux_out[7]),
 		.mem_data(mem_rData),
-
-		.ctl_pvect(ctl_pvect), .ctl_irvect(ctl_irvect),
-		.DH_rst_n(DH_rst_n),
-		.PC_reset_n(PC_reset_n),
-
-		.X_en(X_en), .Y_en(Y_en),
-		.Sd_en(Sd_en), .Sm_en(Sm_en), .Spagem_en(Spagem_en),
-		.A_en(A_en), .IRQH_en(IRQH_en), .IRQL_en(IRQL_en),
-		.PCLd_en(PCLd_en), .PCLm_en(PCLm_en), .PCHd_en(PCHd_en), .PCHm_en(PCHm_en),
-		.DLd_en(DLd_en), .DLm_en(DLm_en), .DHd_en(DHd_en), .DHm_en(DHm_en),
-		.TLd_en(TLd_en), .TLm_en(TLm_en), .THd_en(THd_en), .THm_en(THm_en),
-		.Pd_en(Pd_en), .IR_en(IR_en),
-		.ALUd_en(ALUd_en), .ALUm_en(ALUm_en),
-		.memd_en(memd_en),
-
-		.X_ld(X_ld), .Y_ld(Y_ld), .S_ld(S_ld), .S_inc(S_inc), .S_dec(S_dec), .A_ld(A_ld),
-		.PCL_ld(PCL_ld), .PCH_ld(PCH_ld),
-		.PCL_inc(PCL_inc), .PCH_inc(PCH_inc), .PCH_dec(PCH_dec),
-		.DL_ld(DL_ld), .DH_ld(DH_ld), .DL_inc(DL_inc), .DH_inc(DH_inc), .DH_dec(DH_dec),
-		.TL_ld(TL_ld), .TH_ld(TH_ld), .TH_inc(TH_inc),
-		.P_ld(P_ld), .IR_ld(IR_ld),
-
-		.Smux_sel(Smux_sel), .Amux_sel(Amux_sel), .Xmux_sel(Xmux_sel),
-		.ALU_Amux_sel(ALU_Amux_sel), .ALU_Bmux_sel(ALU_Bmux_sel),
-		.PCLmux_sel(PCLmux_sel), .PCHmux_sel(PCHmux_sel),
-		.DLmux_sel(DLmux_sel), .DHmux_sel(DHmux_sel),
-		.TLmux_sel(TLmux_sel),
-		.Pmux_sel(Pmux_sel),
-		.IRmux_sel(IRmux_sel),
-		.IRQLmux_sel(IRQLmux_sel),
-
-		.aluop(aluop),
-		.b_invert(b_invert),
 		.C_ctl(C_in),
-		.mem_rW(mem_rW),
 		.state_out(dbg_state_out),
 		.sync_out(dbg_sync)
 	);
