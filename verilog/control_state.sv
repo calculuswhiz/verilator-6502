@@ -58,7 +58,12 @@ module control_state (
 			ANC_IMMa, ANC_IMMb, ALR_IMM, ARR_IMM, XAA_IMM, LAX_IMM, AXS_IMM, SBC_IMM_U,
 			LAX_ZPG, LAX_ZPY, SAX_ZPG, SAX_ZPY,
 			LAX_XID, SAX_XID,
-			LAX_ABS, SAX_ABS:
+			LAX_ABS, SAX_ABS,
+			NOP_IMPa, NOP_IMPb, NOP_IMPc, NOP_IMPd, NOP_IMPe, NOP_IMPf,
+			NOP_IMMa, NOP_IMMb, NOP_IMMc, NOP_IMMd, NOP_IMMe,
+			NOP_ZPGa, NOP_ZPGb, NOP_ZPGc,
+			NOP_ZPXa, NOP_ZPXb, NOP_ZPXc, NOP_ZPXd, NOP_ZPXe, NOP_ZPXf,
+			NOP_ABS:
 				next_state <= fetch;
 
 			// States that are ready to fetch if page is not invalid
@@ -79,6 +84,10 @@ module control_state (
 					? (cpu_state)'(state - 12'h0c)
 					: fetch;
 			end
+
+			// UO. A page cross retries as NOP abs ($0c); "opcode - $10" would be BIT, JMP or CPX
+			NOP_ABXa, NOP_ABXb, NOP_ABXc, NOP_ABXd, NOP_ABXe, NOP_ABXf:
+				next_state <= page_invalid_state != page_normal ? NOP_ABS : fetch;
 
 			ASL_ABS, DEC_ABS, INC_ABS, LSR_ABS, ROL_ABS, ROR_ABS,
 			ASL_ABX, DEC_ABX, INC_ABX, LSR_ABX, ROL_ABX, ROR_ABX,
@@ -119,7 +128,9 @@ module control_state (
 							SEC_IMP, SED_IMP, SEI_IMP, TAX_IMP, TAY_IMP, TSX_IMP, TXA_IMP,
 							TXS_IMP, TYA_IMP,
 							// UO
-							ANC_IMMa, ANC_IMMb, ALR_IMM, ARR_IMM, XAA_IMM, LAX_IMM, AXS_IMM, SBC_IMM_U:
+							ANC_IMMa, ANC_IMMb, ALR_IMM, ARR_IMM, XAA_IMM, LAX_IMM, AXS_IMM, SBC_IMM_U,
+							NOP_IMPa, NOP_IMPb, NOP_IMPc, NOP_IMPd, NOP_IMPe, NOP_IMPf,
+							NOP_IMMa, NOP_IMMb, NOP_IMMc, NOP_IMMd, NOP_IMMe:
 								next_state <= (cpu_state)'(next_state_opcode);
 							JSR_ABS:
 								next_state <= JSR_ABS_1;
@@ -141,7 +152,8 @@ module control_state (
 							SLO_ABS, SRE_ABS, RLA_ABS, RRA_ABS, ISC_ABS, DCP_ABS,
 							SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX,
 							SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY,
-							LAX_ABY:
+							LAX_ABY,
+							NOP_ABS, NOP_ABXa, NOP_ABXb, NOP_ABXc, NOP_ABXd, NOP_ABXe, NOP_ABXf:
 								next_state <= ABSOLUTE_1;
 							LDA_ZPG, LDX_ZPG, LDY_ZPG, EOR_ZPG, AND_ZPG, ORA_ZPG, ADC_ZPG, SBC_ZPG, CMP_ZPG,
 							CPX_ZPG, CPY_ZPG, BIT_ZPG,
@@ -154,7 +166,9 @@ module control_state (
 							SLO_ZPG, SRE_ZPG, RLA_ZPG, RRA_ZPG, ISC_ZPG, DCP_ZPG,
 							LAX_ZPG, SAX_ZPG,
 							SLO_ZPX, SRE_ZPX, RLA_ZPX, RRA_ZPX, ISC_ZPX, DCP_ZPX,
-							LAX_ZPY, SAX_ZPY:
+							LAX_ZPY, SAX_ZPY,
+							NOP_ZPGa, NOP_ZPGb, NOP_ZPGc,
+							NOP_ZPXa, NOP_ZPXb, NOP_ZPXc, NOP_ZPXd, NOP_ZPXe, NOP_ZPXf:
 								next_state <= ZEROPAGE;
 							LDA_XID, ORA_XID, EOR_XID, AND_XID, ADC_XID, CMP_XID, SBC_XID, STA_XID,
 							// UO
@@ -211,7 +225,8 @@ module control_state (
 					ASL_ABX, DEC_ABX, INC_ABX, LSR_ABX, ROL_ABX, ROR_ABX,
 					STA_ABX, 
 					// UO
-					SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX:
+					SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX,
+					NOP_ABXa, NOP_ABXb, NOP_ABXc, NOP_ABXd, NOP_ABXe, NOP_ABXf:
 						next_state <= ABSOLUTE_X;
 					ADC_ABY, AND_ABY, CMP_ABY, EOR_ABY, LDA_ABY, LDX_ABY, ORA_ABY, SBC_ABY,
 					STA_ABY,
@@ -228,7 +243,7 @@ module control_state (
 					ADC_ABS, AND_ABS, BIT_ABS, CMP_ABS, CPX_ABS, CPY_ABS, EOR_ABS, LDA_ABS, LDX_ABS, LDY_ABS, ORA_ABS,
 					SBC_ABS, STA_ABS, STX_ABS, STY_ABS,
 					// UO
-					LAX_ABS, SAX_ABS:
+					LAX_ABS, SAX_ABS, NOP_ABS:
 						next_state <= ir_opcode;
 					ASL_ABS, DEC_ABS, INC_ABS, LSR_ABS, ROL_ABS, ROR_ABS,
 					// UO
@@ -244,7 +259,9 @@ module control_state (
 			end
 			ABSOLUTE_X: begin
 				case (ir_opcode)
-					ADC_ABX, AND_ABX, CMP_ABX, EOR_ABX, LDA_ABX, LDY_ABX, ORA_ABX, SBC_ABX:
+					ADC_ABX, AND_ABX, CMP_ABX, EOR_ABX, LDA_ABX, LDY_ABX, ORA_ABX, SBC_ABX,
+					// UO
+					NOP_ABXa, NOP_ABXb, NOP_ABXc, NOP_ABXd, NOP_ABXe, NOP_ABXf:
 						next_state <= ir_opcode;
 					ASL_ABX, DEC_ABX, INC_ABX, LSR_ABX, ROL_ABX, ROR_ABX, STA_ABX,
 					// UO
@@ -371,7 +388,8 @@ module control_state (
 					LDA_ZPG, LDX_ZPG, LDY_ZPG, EOR_ZPG, AND_ZPG, ORA_ZPG, ADC_ZPG, SBC_ZPG, CMP_ZPG, CPX_ZPG, CPY_ZPG, BIT_ZPG,
 					STA_ZPG, STX_ZPG, STY_ZPG,
 					// UO
-					LAX_ZPG, SAX_ZPG:
+					LAX_ZPG, SAX_ZPG,
+					NOP_ZPGa, NOP_ZPGb, NOP_ZPGc:
 						next_state <= ir_opcode;
 					ASL_ZPG, LSR_ZPG, ROL_ZPG, ROR_ZPG, INC_ZPG, DEC_ZPG,
 					// UO
@@ -381,7 +399,8 @@ module control_state (
 					ASL_ZPX, LSR_ZPX, ROL_ZPX, ROR_ZPX, INC_ZPX, DEC_ZPX,
 					STA_ZPX, STY_ZPX,
 					// UO
-					SLO_ZPX, SRE_ZPX, RLA_ZPX, RRA_ZPX, ISC_ZPX, DCP_ZPX:
+					SLO_ZPX, SRE_ZPX, RLA_ZPX, RRA_ZPX, ISC_ZPX, DCP_ZPX,
+					NOP_ZPXa, NOP_ZPXb, NOP_ZPXc, NOP_ZPXd, NOP_ZPXe, NOP_ZPXf:
 						next_state <= ZEROPAGE_X;
 					LDX_ZPY, STX_ZPY,
 					// UO
@@ -399,7 +418,8 @@ module control_state (
 					EOR_ZPX, AND_ZPX, ORA_ZPX, ADC_ZPX, SBC_ZPX, CMP_ZPX,
 					STA_ZPX, STY_ZPX, STX_ZPY,
 					// UO
-					LAX_ZPY, SAX_ZPY:
+					LAX_ZPY, SAX_ZPY,
+					NOP_ZPXa, NOP_ZPXb, NOP_ZPXc, NOP_ZPXd, NOP_ZPXe, NOP_ZPXf:
 						next_state <= ir_opcode;
 					ASL_ZPX, LSR_ZPX, ROL_ZPX, ROR_ZPX, INC_ZPX, DEC_ZPX,
 					// UO
