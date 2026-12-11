@@ -5,7 +5,7 @@ module control_state
 (
 	input forceReset_n,
 	input clk,
-	input [7:0] IR_in,
+	input opcode_t IR_in,
 	/* verilator lint_off UNUSEDSIGNAL */
 	// Not all bits used by CPU in 6502
 	input PFlags P_in,
@@ -25,12 +25,8 @@ module control_state
 
 	cpu_state next_state;
 
-	// Uses IR's branch opcode bits against P. Only meaningful in branch states.
-	wire branch_taken =
-		(IR_in[7] & ~IR_in[6] & ~(IR_in[5] ^ P_in.C))
-		| (IR_in[7] & IR_in[6] & ~(IR_in[5] ^ P_in.Z))
-		| (~IR_in[7] & IR_in[6] & ~(IR_in[5] ^ P_in.V))
-		| (~IR_in[7] & ~IR_in[6] & ~(IR_in[5] ^ P_in.N));
+	// Only meaningful in branch states
+	wire branch_taken = is_branch_taken(IR_in, P_in);
 
 	// Opcode is fetched in these cases (mirrors the decode branch below).
 	assign sync = state == fetch
@@ -190,13 +186,13 @@ module control_state
 					next_state <= ABSOLUTE_XYR;
 			end
 			ABSOLUTE_XYR: begin
-				if ((ir.mode != mode_abx & ir.mode != mode_aby) | ir.access == access_read)
+				if (!(ir.mode inside {mode_abx, mode_aby}) | ir.access == access_read)
 					next_state <= unexpected("ABSOLUTE_XYR");
 				else
 					next_state <= to_opcode_unless_rmw(ABSOLUTE_XYR_PAGE);
 			end
 			ABSOLUTE_XYR_PAGE: begin
-				if ((ir.mode == mode_abx | ir.mode == mode_aby) & ir.access == access_rmw)
+				if (ir.mode inside {mode_abx, mode_aby} & ir.access == access_rmw)
 					next_state <= ir_opcode;
 				else
 					next_state <= unexpected("ABSOLUTE_XYR_PAGE");
@@ -218,7 +214,7 @@ module control_state
 				endcase
 			end
 			ZEROPAGE_X, ZEROPAGE_Y: begin
-				if (ir.mode == mode_zpx | ir.mode == mode_zpy)
+				if (ir.mode inside {mode_zpx, mode_zpy})
 					next_state <= to_opcode_unless_rmw(ZEROPAGE_R);
 				else
 					next_state <= unexpected("ZEROPAGE_X/Y");
