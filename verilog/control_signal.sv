@@ -196,24 +196,12 @@ module control_signal
 		endcase
 	endfunction
 
-	function void do_adc();
-		do_alu(alu_adc, aluSel_a_A, aluSel_b_data_bus);
-		A_ld = 1;
-		C_ctl = P_in.C;
-		Amux_sel = aSel_ALU_out;
-		mask_alu_p('{N: 1, V: 1, Z: 1, C: 1});
-	endfunction
-
-	function void do_sbc();
-		do_adc();
-		b_invert = 1;
-	endfunction
-
-	function void do_and();
-		do_alu(alu_and, aluSel_a_A, aluSel_b_data_bus);
+	// A = A op M, for ORA AND EOR ADC SBC
+	function void do_a_op(aluop_t op, alu_flags_t flags);
+		do_alu(op, aluSel_a_A, aluSel_b_data_bus);
 		A_ld = 1;
 		Amux_sel = aSel_ALU_out;
-		mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
+		mask_alu_p(flags);
 	endfunction
 
 	// _-M (Don't set flags, don't use carry, don't store A)
@@ -223,13 +211,6 @@ module control_signal
 		// Since we're subtracting.
 		C_ctl = 1;
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
-	endfunction
-
-	function void do_eor();
-		do_alu(alu_eor, aluSel_a_A, aluSel_b_data_bus);
-		A_ld = 1;
-		Amux_sel = aSel_ALU_out;
-		mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 	endfunction
 
 	typedef struct packed { logic A, X, Y; } axy_t;
@@ -242,24 +223,25 @@ module control_signal
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 	endfunction
 
-	function void do_ora();
-		do_alu(alu_ora, aluSel_a_A, aluSel_b_data_bus);
-		A_ld = 1;
-		Amux_sel = aSel_ALU_out;
-		mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
-	endfunction
-
 	// The group-01 opcodes (xxx_xx01) pick their operation with bits 7-5:
 	// ORA AND EOR ADC (STA) LDA CMP SBC. The operand is on the data bus.
 	function void do_group1(logic [2:0] op);
 		case (op)
-			3'b000: do_ora();
-			3'b001: do_and();
-			3'b010: do_eor();
-			3'b011: do_adc();
+			3'b000: do_a_op(alu_ora, '{N: 1, V: 0, Z: 1, C: 0});
+			3'b001: do_a_op(alu_and, '{N: 1, V: 0, Z: 1, C: 0});
+			3'b010: do_a_op(alu_eor, '{N: 1, V: 0, Z: 1, C: 0});
+			3'b011: begin
+				do_a_op(alu_adc, '{N: 1, V: 1, Z: 1, C: 1});
+				C_ctl = P_in.C;
+			end
 			3'b101: do_load('{A: 1, X: 0, Y: 0});
 			3'b110: do_compare(aluSel_a_A);
-			3'b111: do_sbc();
+			// SBC is ADC of the inverted operand
+			3'b111: begin
+				do_a_op(alu_adc, '{N: 1, V: 1, Z: 1, C: 1});
+				C_ctl = P_in.C;
+				b_invert = 1;
+			end
 			default: $error("Not a group-01 read op %x", op);
 		endcase
 	endfunction
@@ -280,7 +262,7 @@ module control_signal
 
 	// A = A AND M, then C = N
 	function void do_anc();
-		do_and();
+		do_a_op(alu_and, '{N: 1, V: 0, Z: 1, C: 0});
 		ctl_pvect.C = alu_flags_in.N;
 	endfunction
 
