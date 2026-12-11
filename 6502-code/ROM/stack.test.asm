@@ -10,12 +10,12 @@ start_program_ROM:
   lda #$ff
   ; Pushes
   pha               ; expect [$01ff]=$ff
-  php               ; expect [$01fe]=$a0
+  php               ; expect [$01fe]=$b0 ; PHP pushes B (bit 4) set
   tsx               ; expect X=$fd
 
   ; Pulls
-  pla               ; expect A=$a0
-  plp               ; expect P=$ff S=$ff
+  pla               ; expect A=$b0
+  plp               ; expect P=$ef S=$ff ; B isn't a flag, so PLP drops it
 
   ; S wraps around within page one
   ldx #$00
@@ -23,14 +23,14 @@ start_program_ROM:
   lda #$5c
   pha               ; expect [$0100]=$5c S=$ff
   lda #$00
-  pla               ; expect A=$5c S=$00 P=VBDIC ; PLA sets N and Z
+  pla               ; expect A=$5c S=$00 P=VDIC ; PLA sets N and Z
 
   ; TSX sets N and Z from the new X
-  tsx               ; expect X=$00 P=VBDIZC
+  tsx               ; expect X=$00 P=VDIZC
   ldx #$80
   txs
   lda #$01
-  tsx               ; expect X=$80 P=NVBDIC
+  tsx               ; expect X=$80 P=NVDIC
 
 trap: jmp trap
 

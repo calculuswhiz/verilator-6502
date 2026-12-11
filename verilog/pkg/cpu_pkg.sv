@@ -7,7 +7,8 @@ package cpu_pkg;
 		logic [7:0] l;
 	} word_t;
 
-	// The P register [7:0] is NV1B_DIZC
+	// The P register [7:0] is NV1B_DIZC. ONE always reads 1. B always reads 0:
+	// it is only set in the copy PHP and BRK push.
 	typedef struct packed {
 		logic N, V, ONE, B, D, I, Z, C;
 	} PFlags;

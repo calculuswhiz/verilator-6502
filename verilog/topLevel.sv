@@ -353,16 +353,18 @@ module topLevel
 
 	// #region P
 
-	// Bit 5 hardwired to 1
-	assign Pmux_out =  8'b0010_0000 
-		| (Pmux_sel == pSel_ctl_pvect ? ctl_pvect : data_bus);
+	// Bit 5 always reads 1. B (bit 4) isn't a flag: it exists only in the copy
+	// of P that PHP and BRK push, so P never stores it and its bus driver
+	// sets it. (A hardware IRQ or NMI would push it clear.)
+	assign Pmux_out = (8'b0010_0000
+		| (Pmux_sel == pSel_ctl_pvect ? ctl_pvect : data_bus)) & 8'b1110_1111;
 
 	always_ff @(posedge clk) begin
 		if (P_ld)
 			P_out <= Pmux_out;
 	end
 
-	assign Pbuf_out = Pd_en ? P_out : 8'h00;
+	assign Pbuf_out = Pd_en ? P_out | 8'b0001_0000 : 8'h00;
 
 	// #endregion
 
