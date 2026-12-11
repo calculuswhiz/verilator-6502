@@ -116,8 +116,10 @@ module topLevel
 	wire [7:0] Smux_out, Amux_out;
 	logic [7:0] ALU_Amux_out, ALU_Bmux_out;
 	/* verilator lint_on UNOPTFLAT */
-	wire [7:0] PCLmux_out, PCHmux_out;
-	wire [7:0] DLmux_out, DHmux_out;
+	logic [7:0] PCLmux_out;
+	wire [7:0] PCHmux_out;
+	logic [7:0] DLmux_out;
+	wire [7:0] DHmux_out;
 	logic [7:0] TLmux_out;
 	wire [7:0] Pmux_out;
 	wire [7:0] IRmux_out;
@@ -259,11 +261,14 @@ module topLevel
 
 	// #region PC
 
-	assign PCLmux_out = 
-		PCLmux_sel == pclSel_data_bus ? data_bus
-		: PCLmux_sel == pclSel_memory_bus_l ? memory_bus.l
-		: PCLmux_sel == pclSel_DL_out ? D_out.l
-		: T_out.l;
+	always_comb begin
+		unique case (PCLmux_sel)
+			pclSel_data_bus: PCLmux_out = data_bus;
+			pclSel_memory_bus_l: PCLmux_out = memory_bus.l;
+			pclSel_DL_out: PCLmux_out = D_out.l;
+			pclSel_TL_out: PCLmux_out = T_out.l;
+		endcase
+	end
 
 	assign PCHmux_out = PCHmux_sel == pchSel_data_bus ? data_bus : memory_bus.h;
 
@@ -291,11 +296,14 @@ module topLevel
 
 	// #region D (data latch)
 
-	assign DLmux_out = 
-		DLmux_sel == dlSel_data_bus ? data_bus
-		: DLmux_sel == dlSel_memory_bus_l ? memory_bus.l
-		: DLmux_sel == dlSel_ALU_out ? ALU_out
-		: 0;
+	always_comb begin
+		case (DLmux_sel)
+			dlSel_data_bus: DLmux_out = data_bus;
+			dlSel_memory_bus_l: DLmux_out = memory_bus.l;
+			dlSel_ALU_out: DLmux_out = ALU_out;
+			default: DLmux_out = 0;
+		endcase
+	end
 
 	assign DHmux_out = DHmux_sel == dhSel_data_bus ? data_bus : 0;
 
