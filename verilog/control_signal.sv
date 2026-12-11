@@ -3,6 +3,7 @@ module control_signal
 	import cpu_pkg::*;
 	import control_pkg::*;
 	import cpu_state_pkg::*;
+	import opcode_info_pkg::*;
 (
 	input clk,
 
@@ -82,7 +83,7 @@ module control_signal
 	function void setReadMem();
 		mem_rW = 1;
 		memd_en = 1;
-	endfunction;
+	endfunction
 
 	// Flag setting functions:
 	function void mask_alu_p(alu_flags_t mask);
@@ -103,7 +104,17 @@ module control_signal
 			page_dec:
 				DH_dec = 1;
 			default:
-				$display("Error in ABSOLUTE_XYR");
+				$error("Bad page_invalid_state in %s", state.name());
+		endcase
+	endfunction
+
+	// For an opcode's own read state: abs,X and abs,Y fix the page their
+	// index crossed, if any. Every other mode clears the page state, so it
+	// doesn't carry into later instructions.
+	function void fix_page_if_indexed();
+		case (opcode_info(state[7:0]).mode)
+			mode_abx, mode_aby: fix_page_addressor();
+			default: page_invalid_state = page_normal;
 		endcase
 	endfunction
 
@@ -238,6 +249,21 @@ module control_signal
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 	endfunction
 
+	// The group-01 opcodes (xxx_xx01) pick their operation with bits 7-5:
+	// ORA AND EOR ADC (STA) LDA CMP SBC. The operand is on the data bus.
+	function void do_group1(logic [2:0] op);
+		case (op)
+			3'b000: do_ora();
+			3'b001: do_and();
+			3'b010: do_eor();
+			3'b011: do_adc();
+			3'b101: do_load('{A: 1, X: 0, Y: 0});
+			3'b110: do_compare(aluSel_a_A);
+			3'b111: do_sbc();
+			default: $error("Not a group-01 read op %x", op);
+		endcase
+	endfunction
+
 	function void do_asl_acc();
 		do_alu(alu_adc, aluSel_a_A, aluSel_b_A);
 		Amux_sel = aSel_ALU_out;
@@ -348,16 +374,10 @@ module control_signal
 	endfunction
 
 	function void do_uo_rmw_combine();
-		case (IR_in[7:5])
-			3'b000: do_ora();
-			3'b001: do_and();
-			3'b010: do_eor();
-			3'b011: do_adc();
-			3'b110: do_compare(aluSel_a_A);
-			3'b111: do_sbc();
-			default:
-				$error("Not an unofficial read-modify-write op %x", IR_in);
-		endcase
+		if (IR_in[7:6] == 2'b10)
+			$error("Not an unofficial read-modify-write op %x", IR_in);
+		else
+			do_group1(IR_in[7:5]);
 	endfunction
 
 	// M = A AND X
@@ -746,7 +766,7 @@ module control_signal
 				// M[S|$0100] = A, S-=1
 				setWriteMem();
 				setMemBusSource(Spagem, Sm);
-				A_en = 1;
+				setDataBusSource(db_src_A);
 				S_dec = 1;
 				next_state_path = IR_in;
 			end
@@ -761,7 +781,7 @@ module control_signal
 			PLA_IMP: begin
 				setReadMem();
 				setMemBusSource(Spagem, Sm);
-				A_ld = 1;
+				do_load('{A: 1, X: 0, Y: 0});
 				next_state_path = IR_in;
 			end
 			PLP_IMP: begin
@@ -780,17 +800,10 @@ module control_signal
 			end
 			// #endregion Stack
 			// #region IMM
-			ADC_IMM: begin
+			ORA_IMM, AND_IMM, EOR_IMM, ADC_IMM,
+			LDA_IMM, CMP_IMM, SBC_IMM, SBC_IMM_U: begin
 				fetchAddressOpcode();
-				do_adc();
-			end
-			AND_IMM: begin
-				fetchAddressOpcode();
-				do_and();
-			end
-			CMP_IMM: begin
-				fetchAddressOpcode();
-				do_compare(aluSel_a_A);
+				do_group1(state[7:5]);
 			end
 			CPX_IMM: begin
 				fetchAddressOpcode();
@@ -800,14 +813,6 @@ module control_signal
 				fetchAddressOpcode();
 				do_compare(aluSel_a_Y);
 			end
-			EOR_IMM: begin
-				fetchAddressOpcode();
-				do_eor();
-			end
-			LDA_IMM: begin
-				fetchAddressOpcode();
-				do_load('{A: 1, X: 0, Y: 0});
-			end
 			LDX_IMM: begin
 				fetchAddressOpcode();
 				do_load('{A: 0, X: 1, Y: 0});
@@ -815,14 +820,6 @@ module control_signal
 			LDY_IMM: begin
 				fetchAddressOpcode();
 				do_load('{A: 0, X: 0, Y: 1});
-			end
-			ORA_IMM: begin
-				fetchAddressOpcode();
-				do_ora();
-			end
-			SBC_IMM, SBC_IMM_U: begin
-				fetchAddressOpcode();
-				do_sbc();
 			end
 			// UO
 			ANC_IMMa, ANC_IMMb: begin
@@ -901,22 +898,22 @@ module control_signal
 				P_ld = 1;
 			end
 			TAX_IMP: begin
-				A_en = 1;
+				setDataBusSource(db_src_A);
 				X_ld = 1;
 				mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 			end
 			TAY_IMP: begin
-				A_en = 1;
+				setDataBusSource(db_src_A);
 				Y_ld = 1;
 				mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 			end
 			TSX_IMP: begin
 				setDataBusSource(db_src_Sd);
-				X_ld = 1;
+				do_load('{A: 0, X: 1, Y: 0});
 			end
 			TXA_IMP: begin
 				ALU_Amux_sel = aluSel_a_X;
-				X_en = 1;
+				setDataBusSource(db_src_X);
 				A_ld = 1;
 				mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 			end
@@ -932,25 +929,17 @@ module control_signal
 			end
 			// #endregion IMP/ACC
 			// #region ZPG, ABS-R, AB[XY]
-			ADC_ABX, ADC_ABY,
-			ADC_ZPG, ADC_ZPX, ADC_ABS: begin
-				if (state[4] & ~state[3])
-					page_invalid_state = page_normal;
-				else 
-					fix_page_addressor();
+			ORA_ZPG, ORA_ZPX, ORA_ABS, ORA_ABX, ORA_ABY,
+			AND_ZPG, AND_ZPX, AND_ABS, AND_ABX, AND_ABY,
+			EOR_ZPG, EOR_ZPX, EOR_ABS, EOR_ABX, EOR_ABY,
+			ADC_ZPG, ADC_ZPX, ADC_ABS, ADC_ABX, ADC_ABY,
+			LDA_ZPG, LDA_ZPX, LDA_ABS, LDA_ABX, LDA_ABY,
+			CMP_ZPG, CMP_ZPX, CMP_ABS, CMP_ABX, CMP_ABY,
+			SBC_ZPG, SBC_ZPX, SBC_ABS, SBC_ABX, SBC_ABY: begin
+				fix_page_if_indexed();
 				setReadMem();
 				setMemBusSource(DHm, DLm);
-				do_adc();
-			end
-			AND_ABX, AND_ABY,
-			AND_ZPG, AND_ZPX, AND_ABS: begin
-				if (state[4] & ~state[3])
-					page_invalid_state = page_normal;
-				else 
-					fix_page_addressor();
-				setReadMem();
-				setMemBusSource(DHm, DLm);
-				do_and();
+				do_group1(state[7:5]);
 			end
 			BIT_ZPG, BIT_ABS: begin
 				setReadMem();
@@ -962,88 +951,35 @@ module control_signal
 				ctl_pvect.V = mem_data[6];
 				mask_alu_p('{N: 0, V: 0, Z: 1, C: 0});
 			end
-			CMP_ABX, CMP_ABY,
-			CMP_ZPG, CMP_ZPX, CMP_ABS,
+			// CPX is $Ex, CPY is $Cx
 			CPX_ZPG, CPX_ABS, CPY_ZPG, CPY_ABS: begin
-				if (state[5] | ~state[4] | ~state[3])
-					page_invalid_state = page_normal;
-				else 
-					fix_page_addressor();
+				page_invalid_state = page_normal;
 				setReadMem();
 				setMemBusSource(DHm, DLm);
-				do_compare(aluSel_a_A);
-			end
-			EOR_ABX, EOR_ABY,
-			EOR_ZPG, EOR_ZPX, EOR_ABS: begin
-				if (state[4] & ~state[3])
-					page_invalid_state = page_normal;
-				else 
-					fix_page_addressor();
-				setReadMem();
-				setMemBusSource(DHm, DLm);
-				do_eor();
+				do_compare(state[5] ? aluSel_a_X : aluSel_a_Y);
 			end
 			// UO. Read the operand like LDA would, but keep nothing
 			NOP_ABXa, NOP_ABXb, NOP_ABXc, NOP_ABXd, NOP_ABXe, NOP_ABXf,
 			NOP_ZPGa, NOP_ZPGb, NOP_ZPGc,
 			NOP_ZPXa, NOP_ZPXb, NOP_ZPXc, NOP_ZPXd, NOP_ZPXe, NOP_ZPXf,
 			NOP_ABS: begin
-				if (state[4] & ~state[3])
-					page_invalid_state = page_normal;
-				else 
-					fix_page_addressor();
+				fix_page_if_indexed();
 				setReadMem();
 				setMemBusSource(DHm, DLm);
-			end
-			LDA_ABX, LDA_ABY,
-			LDA_ZPG, LDA_ZPX, LDA_ABS: begin
-				if (state[4] & ~state[3])
-					page_invalid_state = page_normal;
-				else 
-					fix_page_addressor();
-				setReadMem();
-				setMemBusSource(DHm, DLm);
-				do_load('{A: 1, X: 0, Y:0});
 			end
 			LDX_ABY,
 			LDX_ZPG, LDX_ZPY, LDX_ABS: begin
-				if (state[4] & ~state[3])
-					page_invalid_state = page_normal;
-				else 
-					fix_page_addressor();
+				fix_page_if_indexed();
 				setReadMem();
 				setMemBusSource(DHm, DLm);
 				do_load('{A: 0, X: 1, Y:0});
 			end
 			LDY_ABX,
 			LDY_ZPG, LDY_ZPX, LDY_ABS: begin
-				if (state[4] & ~state[3])
-					page_invalid_state = page_normal;
-				else 
-					fix_page_addressor();
+				fix_page_if_indexed();
 				setReadMem();
 				setMemBusSource(DHm, DLm);
 				do_load('{A: 0, X: 0, Y:1});
-			end
-			ORA_ABX, ORA_ABY,
-			ORA_ZPG, ORA_ZPX, ORA_ABS: begin
-				if (state[4] & ~state[3])
-					page_invalid_state = page_normal;
-				else 
-					fix_page_addressor();
-				setReadMem();
-				setMemBusSource(DHm, DLm);
-				do_ora();
-			end
-			SBC_ABX, SBC_ABY,
-			SBC_ZPG, SBC_ZPX, SBC_ABS: begin
-				if (state[4] & ~state[3])
-					page_invalid_state = page_normal;
-				else 
-					fix_page_addressor();
-				setReadMem();
-				setMemBusSource(DHm, DLm);
-				do_sbc();
 			end
 			/* rmw/zpg-abs */
 			ASL_ZPG, ASL_ZPX,
@@ -1106,10 +1042,7 @@ module control_signal
 			// UO
 			LAX_ABY,
 			LAX_ZPG, LAX_ZPY, LAX_ABS: begin
-				if (state[4] & ~state[3])
-					page_invalid_state = page_normal;
-				else 
-					fix_page_addressor();
+				fix_page_if_indexed();
 				setReadMem();
 				setMemBusSource(DHm, DLm);
 				do_load('{A: 1, X: 1, Y: 0});
@@ -1154,53 +1087,18 @@ module control_signal
 			// #endregion
 			// #region XID
 			// `page_invalid_state = page_normal` ensures that page crosses are reset by fetch time
-			LDA_XID: begin
+			ORA_XID, AND_XID, EOR_XID, ADC_XID,
+			LDA_XID, CMP_XID, SBC_XID: begin
 				page_invalid_state = page_normal;
 				setReadMem();
 				setMemBusSource(THm, TLm);
-				do_load('{A: 1, X: 0, Y: 0});
-			end
-			ORA_XID: begin
-				page_invalid_state = page_normal;
-				setReadMem();
-				setMemBusSource(THm, TLm);
-				do_ora();
-			end
-			EOR_XID: begin
-				page_invalid_state = page_normal;
-				setReadMem();
-				setMemBusSource(THm, TLm);
-				do_eor();
-			end
-			AND_XID: begin
-				page_invalid_state = page_normal;
-				setReadMem();
-				setMemBusSource(THm, TLm);
-				do_and();
-			end
-			ADC_XID: begin
-				page_invalid_state = page_normal;
-				setReadMem();
-				setMemBusSource(THm, TLm);
-				do_adc();
-			end
-			CMP_XID: begin
-				page_invalid_state = page_normal;
-				setReadMem();
-				setMemBusSource(THm, TLm);
-				do_compare(aluSel_a_A);
-			end
-			SBC_XID: begin
-				page_invalid_state = page_normal;
-				setReadMem();
-				setMemBusSource(THm, TLm);
-				do_sbc();
+				do_group1(state[7:5]);
 			end
 			STA_XID: begin
 				page_invalid_state = page_normal;
 				setWriteMem();
 				setMemBusSource(THm, TLm);
-				A_en = 1;
+				setDataBusSource(db_src_A);
 			end
 			// UO
 			LAX_XID: begin
@@ -1217,68 +1115,15 @@ module control_signal
 			end
 			// #endregion XID
 			// #region IDY
-			LDA_IDY: begin
-				if (page_invalid_state != page_normal) begin
-					TH_inc = 1;
-				end
-				else begin
-					setReadMem();
-					setMemBusSource(THm, TLm);
-					do_load('{A: 1, X: 0, Y: 0});
-				end
-			end
-			ORA_IDY: begin
+			// If the page crossed, fix TH now and read in the fixup state
+			ORA_IDY, AND_IDY, EOR_IDY, ADC_IDY,
+			LDA_IDY, CMP_IDY, SBC_IDY: begin
 				if (page_invalid_state != page_normal)
 					TH_inc = 1;
 				else begin
 					setReadMem();
 					setMemBusSource(THm, TLm);
-					do_ora();
-				end
-			end
-			EOR_IDY: begin
-				if (page_invalid_state != page_normal)
-					TH_inc = 1;
-				else begin
-					setReadMem();
-					setMemBusSource(THm, TLm);
-					do_eor();
-				end
-			end
-			AND_IDY: begin
-				if (page_invalid_state != page_normal)
-					TH_inc = 1;
-				else begin
-					setReadMem();
-					setMemBusSource(THm, TLm);
-					do_and();
-				end
-			end
-			ADC_IDY: begin
-				if (page_invalid_state != page_normal)
-					TH_inc = 1;
-				else begin
-					setReadMem();
-					setMemBusSource(THm, TLm);
-					do_adc();
-				end
-			end
-			CMP_IDY: begin
-				if (page_invalid_state != page_normal)
-					TH_inc = 1;
-				else begin
-					setReadMem();
-					setMemBusSource(THm, TLm);
-					do_compare(aluSel_a_A);
-				end
-			end
-			SBC_IDY: begin
-				if (page_invalid_state != page_normal)
-					TH_inc = 1;
-				else begin
-					setReadMem();
-					setMemBusSource(THm, TLm);
-					do_sbc();
+					do_group1(state[7:5]);
 				end
 			end
 			STA_IDY: begin
@@ -1337,4 +1182,4 @@ module control_signal
 		end
 	end
 
-endmodule;
+endmodule

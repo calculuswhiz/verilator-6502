@@ -69,6 +69,8 @@ start_program_ROM:
   cmp #$02               ; expect P=N
   cmp #$00               ; expect P=C
 
+  ; A differs from X and Y, so CPX and CPY would fail if they used A
+  lda #$80
   ldx #$01
   cpx #$01               ; expect P=ZC
   cpx #$02               ; expect P=N
@@ -86,6 +88,8 @@ start_program_ROM:
   cmp $02                ; expect P=N
   cmp $00                ; expect P=C
 
+  ; A differs from X and Y, so CPX and CPY would fail if they used A
+  lda #$80
   ldx #$01
   cpx $01                ; expect P=ZC
   cpx $02                ; expect P=N
@@ -103,6 +107,8 @@ start_program_ROM:
   cmp $0202              ; expect P=N
   cmp $0200              ; expect P=C
 
+  ; A differs from X and Y, so CPX and CPY would fail if they used A
+  lda #$80
   ldx #$01
   cpx $0201              ; expect P=ZC
   cpx $0202              ; expect P=N
