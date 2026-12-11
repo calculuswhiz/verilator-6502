@@ -1,5 +1,6 @@
 `include "./svh/PFlags.svh"
 `include "./svh/page_invalid_state_t.svh"
+`include "./svh/opCodeInfo.svh"
 
 module control_state (
 	input forceReset_n,
@@ -33,175 +34,113 @@ module control_state (
     | (state == BRANCH_CHECK & ~branch_taken)
     | (state == BRANCH_TAKEN & page_invalid_state == page_normal);
 
+  // Addressing mode and access of: the opcode being fetched, the one in IR,
+  // and the one whose last cycle(s) this state is (states below $100 are
+  // named after their opcode).
+  /* verilator lint_off UNUSEDSIGNAL */
+  // Only an opcode's own state needs its fixup
+  opcode_info_t fetched, ir;
+  /* verilator lint_on UNUSEDSIGNAL */
+  opcode_info_t current;
+  assign fetched = opcode_info(next_state_path);
+  assign ir = opcode_info(IR_in);
+  assign current = opcode_info(state[7:0]);
+
+  // Leaves an addressing state for the opcode itself, or for the extra read
+  // cycle a read-modify-write needs first.
+  function automatic cpu_state to_opcode_unless_rmw(cpu_state rmw_state);
+    return ir.access == access_rmw ? rmw_state : (cpu_state)'({4'h0, IR_in});
+  endfunction
+
+  function automatic cpu_state unexpected(string where);
+    $display("Unrecognized IR code %s %x", where, IR_in);
+    return ERROR;
+  endfunction
+
+  // Where an opcode goes after its own state: usually the next fetch
+  function automatic cpu_state after_opcode();
+    case (current.mode)
+      mode_none: begin
+        $display("State Error Encountered. %d", state.name());
+        return ERROR;
+      end
+      // A page cross redoes the read at the fixed address. (zp),Y stores
+      // always take that extra cycle, and read-modify-writes write back.
+      mode_abx, mode_aby, mode_idy:
+        case (current.access)
+          access_read:
+            return page_invalid_state != page_normal ? (cpu_state)'({4'h0, current.fixup}) : fetch;
+          access_write:
+            return current.mode == mode_idy ? (cpu_state)'({4'h0, current.fixup}) : fetch;
+          access_rmw:
+            return current.mode == mode_idy ? IDY_W : ABSOLUTE_W;
+          default:
+            return fetch;
+        endcase
+      mode_abs:
+        return current.access == access_rmw ? ABSOLUTE_W : fetch;
+      mode_zpg, mode_zpx, mode_zpy:
+        return current.access == access_rmw ? ZEROPAGE_W : fetch;
+      mode_xid:
+        return current.access == access_rmw ? XID_W : fetch;
+      mode_rel:
+        return BRANCH;
+      default:
+        return fetch;
+    endcase
+  endfunction
+
+  // The first state of a freshly fetched opcode
+  function automatic cpu_state decode();
+    let opcode = (cpu_state)'({4'h0, next_state_path});
+    case (opcode)
+      JSR_ABS: return JSR_ABS_1;
+      BRK_IMP: return BRK_IMP_1;
+      // One cycle that reads the next byte and throws it away
+      RTI_IMP, RTS_IMP, PHA_IMP, PHP_IMP, PLA_IMP, PLP_IMP: return BUS_NOP;
+      default:
+        case (fetched.mode)
+          mode_imp, mode_imm: return opcode;
+          mode_rel: return BRANCH;
+          mode_zpg, mode_zpx, mode_zpy: return ZEROPAGE;
+          mode_abs, mode_abx, mode_aby, mode_ind: return ABSOLUTE_1;
+          mode_xid: return XID_1;
+          mode_idy: return IDY_1;
+          default: begin
+            $error(
+              "Invalid no-branch state %x in %s. Mem: %x, IR: %x",
+              next_state_path,
+              state.name(),
+              mem_data,
+              IR_in
+            );
+            return ERROR;
+          end
+        endcase
+    endcase
+  endfunction
+
   always @(negedge clk) begin
 		let ir_opcode = (cpu_state)'({4'h0, IR_in});
-		case (state)
-			// For states that are ready to fetch now
-			boot_3, ABSOLUTE_W, ZEROPAGE_W, XID_W, IDY_W,
-			JSR_ABS, RTS_IMP,
-			BRK_IMP, RTI_IMP,
-			ASL_ACC, CLC_IMP, CLD_IMP, CLI_IMP, CLV_IMP, DEX_IMP, DEY_IMP, INX_IMP, INY_IMP,
-			LSR_ACC, NOP_IMP, ROL_ACC, ROR_ACC, SEC_IMP,
-			SED_IMP, SEI_IMP, TAX_IMP, TAY_IMP, TSX_IMP, TXA_IMP, TXS_IMP, TYA_IMP,
-			PHA_IMP, PHP_IMP, PLP_IMP, PLA_IMP,
-			JMP_ABS, JMP_IND,
-			ADC_ABS, AND_ABS, BIT_ABS, CMP_ABS, CPX_ABS, CPY_ABS, EOR_ABS, LDA_ABS, LDX_ABS, LDY_ABS, ORA_ABS, SBC_ABS,
-			STA_ABS, STX_ABS, STY_ABS,
-			STA_ABX, STA_ABY,
-			LDA_ZPG, LDX_ZPG, LDY_ZPG, EOR_ZPG, AND_ZPG, ORA_ZPG, ADC_ZPG, SBC_ZPG, CMP_ZPG, CPX_ZPG, CPY_ZPG, BIT_ZPG,
-			STA_ZPG, STX_ZPG, STY_ZPG,
-			LDA_ZPX, LDX_ZPY, LDY_ZPX, EOR_ZPX, AND_ZPX, ORA_ZPX, ADC_ZPX, SBC_ZPX, CMP_ZPX,
-			STA_ZPX, STX_ZPY, STY_ZPX,
-			LDA_XID, ORA_XID, EOR_XID, AND_XID, ADC_XID, CMP_XID, SBC_XID, STA_XID,
-			ADC_IMM, AND_IMM, CMP_IMM, CPX_IMM, CPY_IMM, EOR_IMM, LDA_IMM, LDX_IMM, LDY_IMM, ORA_IMM, SBC_IMM,
-			// UO
-			ANC_IMMa, ANC_IMMb, ALR_IMM, ARR_IMM, XAA_IMM, LAX_IMM, AXS_IMM, SBC_IMM_U,
-			LAX_ZPG, LAX_ZPY, SAX_ZPG, SAX_ZPY,
-			LAX_XID, SAX_XID,
-			LAX_ABS, SAX_ABS,
-			NOP_IMPa, NOP_IMPb, NOP_IMPc, NOP_IMPd, NOP_IMPe, NOP_IMPf,
-			NOP_IMMa, NOP_IMMb, NOP_IMMc, NOP_IMMd, NOP_IMMe,
-			NOP_ZPGa, NOP_ZPGb, NOP_ZPGc,
-			NOP_ZPXa, NOP_ZPXb, NOP_ZPXc, NOP_ZPXd, NOP_ZPXe, NOP_ZPXf,
-			NOP_ABS:
+		if (state[11:8] == 4'h0)
+			next_state <= after_opcode();
+		else case (state)
+			boot_1: next_state <= boot_2;
+			boot_2: next_state <= boot_3;
+			boot_3, ABSOLUTE_W, ZEROPAGE_W, XID_W, IDY_W:
 				next_state <= fetch;
-
-			// States that are ready to fetch if page is not invalid
-			ADC_ABX, AND_ABX, CMP_ABX, EOR_ABX, LDA_ABX, LDY_ABX, ORA_ABX, SBC_ABX,
-			// LDX abs,Y is $be, so it shares with $ae like the _ABX ones
-			LDX_ABY,
-			LDA_IDY, EOR_IDY, AND_IDY, ORA_IDY, ADC_IDY, SBC_IDY, CMP_IDY,
-			// UO
-			LAX_ABY, LAS_ABY, LAX_IDY: begin
-				next_state <= page_invalid_state != page_normal
-					// Share with _ABS e.g. 3d -> 2d
-					? (cpu_state)'(state - 12'h10)
-					: fetch;
-			end
-			ADC_ABY, AND_ABY, CMP_ABY, EOR_ABY, LDA_ABY, ORA_ABY, SBC_ABY : begin
-				next_state <= page_invalid_state != page_normal
-					// Share with _ABS, e.g. 39 -> 2d
-					? (cpu_state)'(state - 12'h0c)
-					: fetch;
-			end
-
-			// UO. A page cross retries as NOP abs ($0c); "opcode - $10" would be BIT, JMP or CPX
-			NOP_ABXa, NOP_ABXb, NOP_ABXc, NOP_ABXd, NOP_ABXe, NOP_ABXf:
-				next_state <= page_invalid_state != page_normal ? NOP_ABS : fetch;
-
-			ASL_ABS, DEC_ABS, INC_ABS, LSR_ABS, ROL_ABS, ROR_ABS,
-			ASL_ABX, DEC_ABX, INC_ABX, LSR_ABX, ROL_ABX, ROR_ABX,
-			// UO
-			SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX,
-			SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY:
-				next_state <= ABSOLUTE_W;
-			ASL_ZPG, LSR_ZPG, ROL_ZPG, ROR_ZPG, INC_ZPG, DEC_ZPG,
-			ASL_ZPX, LSR_ZPX, ROL_ZPX, ROR_ZPX, INC_ZPX, DEC_ZPX,
-			// UO 
-			SLO_ZPG, SRE_ZPG, RLA_ZPG, RRA_ZPG, ISC_ZPG, DCP_ZPG,
-			SLO_ZPX, SRE_ZPX, RLA_ZPX, RRA_ZPX, ISC_ZPX, DCP_ZPX,
-			SLO_ABS, SRE_ABS, RLA_ABS, RRA_ABS, ISC_ABS, DCP_ABS:
-				next_state <= ZEROPAGE_W;
-			BCC_REL, BCS_REL, BNE_REL, BEQ_REL, BPL_REL, BMI_REL, BVS_REL, BVC_REL:
-				next_state <= BRANCH;
-			STA_IDY: next_state <= STA_XID;
-			SLO_XID, SRE_XID, RLA_XID, RRA_XID, ISC_XID, DCP_XID:
-				next_state <= XID_W;
-			SLO_IDY, SRE_IDY, RLA_IDY, RRA_IDY, ISC_IDY, DCP_IDY:
-				next_state <= IDY_W;
 
 			// Decode. Instruction will be pre-decoded for certain non-fetch states
 			fetch, BRANCH_CHECK, BRANCH_TAKEN: begin
-				if (state == BRANCH_TAKEN & page_invalid_state != page_normal) begin
+				if (state == BRANCH_TAKEN & page_invalid_state != page_normal)
 					next_state <= fetch;
-				end
-				else begin
-					if (state == BRANCH_CHECK & branch_taken)
-						next_state <= BRANCH_TAKEN;
-					else begin
-						let next_state_opcode = {4'h0, next_state_path};
-						case (next_state_opcode)
-							ADC_IMM, AND_IMM, CMP_IMM, CPX_IMM, CPY_IMM, EOR_IMM, LDA_IMM, LDX_IMM, LDY_IMM,
-							ORA_IMM, SBC_IMM,
-							ASL_ACC, CLC_IMP, CLD_IMP, CLI_IMP, CLV_IMP, DEX_IMP, DEY_IMP, INX_IMP,
-							INY_IMP, LSR_ACC, NOP_IMP, ROL_ACC, ROR_ACC,
-							SEC_IMP, SED_IMP, SEI_IMP, TAX_IMP, TAY_IMP, TSX_IMP, TXA_IMP,
-							TXS_IMP, TYA_IMP,
-							// UO
-							ANC_IMMa, ANC_IMMb, ALR_IMM, ARR_IMM, XAA_IMM, LAX_IMM, AXS_IMM, SBC_IMM_U,
-							NOP_IMPa, NOP_IMPb, NOP_IMPc, NOP_IMPd, NOP_IMPe, NOP_IMPf,
-							NOP_IMMa, NOP_IMMb, NOP_IMMc, NOP_IMMd, NOP_IMMe:
-								next_state <= (cpu_state)'(next_state_opcode);
-							JSR_ABS:
-								next_state <= JSR_ABS_1;
-							BRK_IMP:
-								next_state <= BRK_IMP_1;
-							RTI_IMP, RTS_IMP, PHA_IMP, PHP_IMP, PLA_IMP, PLP_IMP:
-								next_state <= BUS_NOP;
-							ADC_ABS, AND_ABS, BIT_ABS, CMP_ABS, CPX_ABS, CPY_ABS, EOR_ABS, LDA_ABS, LDX_ABS,
-							LDY_ABS, ORA_ABS, SBC_ABS,
-							ASL_ABS, DEC_ABS, INC_ABS, LSR_ABS, ROL_ABS, ROR_ABS,
-							STA_ABS, STX_ABS, STY_ABS,
-							JMP_ABS, JMP_IND,
-							ADC_ABX, AND_ABX, CMP_ABX, EOR_ABX, LDA_ABX, LDY_ABX, ORA_ABX, SBC_ABX,
-							ADC_ABY, AND_ABY, CMP_ABY, EOR_ABY, LDA_ABY, LDX_ABY, ORA_ABY, SBC_ABY,
-							ASL_ABX, DEC_ABX, INC_ABX, LSR_ABX, ROL_ABX, ROR_ABX,
-							STA_ABX, STA_ABY, 
-							// UO
-							LAX_ABS, SAX_ABS,
-							SLO_ABS, SRE_ABS, RLA_ABS, RRA_ABS, ISC_ABS, DCP_ABS,
-							SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX,
-							SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY,
-							LAX_ABY,
-							NOP_ABS, NOP_ABXa, NOP_ABXb, NOP_ABXc, NOP_ABXd, NOP_ABXe, NOP_ABXf:
-								next_state <= ABSOLUTE_1;
-							LDA_ZPG, LDX_ZPG, LDY_ZPG, EOR_ZPG, AND_ZPG, ORA_ZPG, ADC_ZPG, SBC_ZPG, CMP_ZPG,
-							CPX_ZPG, CPY_ZPG, BIT_ZPG,
-							ASL_ZPG, LSR_ZPG, ROL_ZPG, ROR_ZPG, INC_ZPG, DEC_ZPG, STA_ZPG, STX_ZPG, STY_ZPG,
-							LDA_ZPX, LDY_ZPX, EOR_ZPX, AND_ZPX, ORA_ZPX, ADC_ZPX, SBC_ZPX, CMP_ZPX,
-							ASL_ZPX, LSR_ZPX, ROL_ZPX, ROR_ZPX, INC_ZPX, DEC_ZPX,
-							STA_ZPX, STY_ZPX,
-							LDX_ZPY, STX_ZPY,
-							// UO
-							SLO_ZPG, SRE_ZPG, RLA_ZPG, RRA_ZPG, ISC_ZPG, DCP_ZPG,
-							LAX_ZPG, SAX_ZPG,
-							SLO_ZPX, SRE_ZPX, RLA_ZPX, RRA_ZPX, ISC_ZPX, DCP_ZPX,
-							LAX_ZPY, SAX_ZPY,
-							NOP_ZPGa, NOP_ZPGb, NOP_ZPGc,
-							NOP_ZPXa, NOP_ZPXb, NOP_ZPXc, NOP_ZPXd, NOP_ZPXe, NOP_ZPXf:
-								next_state <= ZEROPAGE;
-							LDA_XID, ORA_XID, EOR_XID, AND_XID, ADC_XID, CMP_XID, SBC_XID, STA_XID,
-							// UO
-							LAX_XID, SAX_XID,
-							SLO_XID, SRE_XID, RLA_XID, RRA_XID, ISC_XID, DCP_XID:
-								next_state <= XID_1;
-							LDA_IDY, EOR_IDY, AND_IDY, ORA_IDY, ADC_IDY, SBC_IDY, CMP_IDY, STA_IDY,
-							// UO
-							LAX_IDY,
-							SLO_IDY, SRE_IDY, RLA_IDY, RRA_IDY, ISC_IDY, DCP_IDY:
-								next_state <= IDY_1;
-							BCC_REL, BCS_REL, BNE_REL, BEQ_REL, BPL_REL, BMI_REL, BVC_REL, BVS_REL:
-								next_state <= BRANCH;
-							default: begin
-								$error(
-									"Invalid no-branch state %x in %s. Mem: %x, IR: %x",
-									next_state_path,
-									state.name(),
-									mem_data,
-									IR_in
-								);
-								next_state <= ERROR;
-							end
-						endcase
-					end
-				end
+				else if (state == BRANCH_CHECK & branch_taken)
+					next_state <= BRANCH_TAKEN;
+				else
+					next_state <= decode();
 			end
-
-			boot_1: next_state <= boot_2;
-			boot_2: next_state <= boot_3;
-
 			BRANCH: next_state <= BRANCH_CHECK;
-			
+
 			BUS_NOP: begin
 				// Original hardware required this due to having one bus
 				case (ir_opcode)
@@ -215,152 +154,98 @@ module control_state (
 						$error("Somehow ended up here: IR:%x", ir_opcode);
 				endcase
 			end
-			ABSOLUTE_R, ZEROPAGE_R:
-				next_state <= ir_opcode;
+
+			// Absolute: low byte, high byte, then indexing or the access
 			ABSOLUTE_1: begin
-				case (ir_opcode)
-					JMP_ABS:
-						next_state <= JMP_ABS;
-					ADC_ABX, AND_ABX, CMP_ABX, EOR_ABX, LDA_ABX, LDY_ABX, ORA_ABX, SBC_ABX,
-					ASL_ABX, DEC_ABX, INC_ABX, LSR_ABX, ROL_ABX, ROR_ABX,
-					STA_ABX, 
-					// UO
-					SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX,
-					NOP_ABXa, NOP_ABXb, NOP_ABXc, NOP_ABXd, NOP_ABXe, NOP_ABXf:
-						next_state <= ABSOLUTE_X;
-					ADC_ABY, AND_ABY, CMP_ABY, EOR_ABY, LDA_ABY, LDX_ABY, ORA_ABY, SBC_ABY,
-					STA_ABY,
-					// UO
-					LAX_ABY,
-					SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY:
-						next_state <= ABSOLUTE_Y;
-					default:
-						next_state <= ABSOLUTE_2;
+				if (ir_opcode == JMP_ABS)
+					next_state <= JMP_ABS;
+				else case (ir.mode)
+					mode_abx: next_state <= ABSOLUTE_X;
+					mode_aby: next_state <= ABSOLUTE_Y;
+					default: next_state <= ABSOLUTE_2;
 				endcase
 			end
 			ABSOLUTE_2: begin
-				case (ir_opcode)
-					ADC_ABS, AND_ABS, BIT_ABS, CMP_ABS, CPX_ABS, CPY_ABS, EOR_ABS, LDA_ABS, LDX_ABS, LDY_ABS, ORA_ABS,
-					SBC_ABS, STA_ABS, STX_ABS, STY_ABS,
-					// UO
-					LAX_ABS, SAX_ABS, NOP_ABS:
-						next_state <= ir_opcode;
-					ASL_ABS, DEC_ABS, INC_ABS, LSR_ABS, ROL_ABS, ROR_ABS,
-					// UO
-					SLO_ABS, SRE_ABS, RLA_ABS, RRA_ABS, ISC_ABS, DCP_ABS:
-						next_state <= ABSOLUTE_R;
-					JMP_IND:
-						next_state <= INDIRECT_1;
-					default: begin
-						$display("Unrecognized IR code ABSOLUTE_2 %x", IR_in);
-						next_state <= ERROR;
-					end
-				endcase
+				// JMP and JSR don't come here
+				if (ir.mode == mode_abs & ir.access != access_none)
+					next_state <= to_opcode_unless_rmw(ABSOLUTE_R);
+				else if (ir.mode == mode_ind)
+					next_state <= INDIRECT_1;
+				else
+					next_state <= unexpected("ABSOLUTE_2");
 			end
-			ABSOLUTE_X: begin
-				case (ir_opcode)
-					ADC_ABX, AND_ABX, CMP_ABX, EOR_ABX, LDA_ABX, LDY_ABX, ORA_ABX, SBC_ABX,
-					// UO
-					NOP_ABXa, NOP_ABXb, NOP_ABXc, NOP_ABXd, NOP_ABXe, NOP_ABXf:
-						next_state <= ir_opcode;
-					ASL_ABX, DEC_ABX, INC_ABX, LSR_ABX, ROL_ABX, ROR_ABX, STA_ABX,
-					// UO
-					SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX:
-						next_state <= ABSOLUTE_XYR;
-					default: begin
-						$display("Unrecognized IR code ABSOLUTE_X %x", IR_in);
-						next_state <= ERROR;
-					end
-				endcase
-			end
-			ABSOLUTE_Y: begin
-				case (ir_opcode)
-					ADC_ABY, AND_ABY, CMP_ABY, EOR_ABY, LDA_ABY, LDX_ABY, ORA_ABY, SBC_ABY,
-					// UO
-					LAX_ABY:
-						next_state <= ir_opcode;
-					STA_ABY,
-					// UO
-					SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY:
-						next_state <= ABSOLUTE_XYR;
-					default: begin
-						$display("Unrecognized IR code ABSOLUTE_Y %x", IR_in);
-						next_state <= ERROR;
-					end
-				endcase
+			ABSOLUTE_R, ZEROPAGE_R:
+				next_state <= ir_opcode;
+			// Indexed reads try the unfixed address in the opcode's state;
+			// stores and read-modify-writes always fix the page first.
+			ABSOLUTE_X, ABSOLUTE_Y: begin
+				if (ir.mode != (state == ABSOLUTE_X ? mode_abx : mode_aby))
+					next_state <= unexpected(state.name());
+				else if (ir.access == access_read)
+					next_state <= ir_opcode;
+				else
+					next_state <= ABSOLUTE_XYR;
 			end
 			ABSOLUTE_XYR: begin
-				case (ir_opcode)
-					ASL_ABX, DEC_ABX, INC_ABX, LSR_ABX, ROL_ABX, ROR_ABX,
-					// UO
-					SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX,
-					SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY:
-						next_state <= ABSOLUTE_XYR_PAGE;
-					STA_ABX, STA_ABY:
-						next_state <= ir_opcode;
-					default: begin
-						$display("Unrecognized IR code ABSOLUTE_XYR %x", IR_in);
-						next_state <= ERROR;
-					end
-				endcase
+				if ((ir.mode != mode_abx & ir.mode != mode_aby) | ir.access == access_read)
+					next_state <= unexpected("ABSOLUTE_XYR");
+				else
+					next_state <= to_opcode_unless_rmw(ABSOLUTE_XYR_PAGE);
 			end
 			ABSOLUTE_XYR_PAGE: begin
-				case (ir_opcode)
-					ASL_ABX, DEC_ABX, INC_ABX, LSR_ABX, ROL_ABX, ROR_ABX,
-					// UO
-					SLO_ABX, SRE_ABX, RLA_ABX, RRA_ABX, ISC_ABX, DCP_ABX,
-					SLO_ABY, SRE_ABY, RLA_ABY, RRA_ABY, ISC_ABY, DCP_ABY:
-						next_state <= ir_opcode;
-					default: begin
-						$display("Unrecognized IR code ABSOLUTE_XYR_PAGE %x", IR_in);
-						next_state <= ERROR;
-					end
-				endcase
+				if ((ir.mode == mode_abx | ir.mode == mode_aby) & ir.access == access_rmw)
+					next_state <= ir_opcode;
+				else
+					next_state <= unexpected("ABSOLUTE_XYR_PAGE");
 			end
 			INDIRECT_1: begin
 				if (ir_opcode == JMP_IND)
-						next_state <= JMP_IND;
-				else begin
-						$display("State other than JMP_IND after INDIRECT_1 %x", IR_in);
-						next_state <= ERROR;
-				end
+					next_state <= JMP_IND;
+				else
+					next_state <= unexpected("INDIRECT_1");
 			end
 
+			// Zero page: address, then indexing or the access
+			ZEROPAGE: begin
+				case (ir.mode)
+					mode_zpg: next_state <= to_opcode_unless_rmw(ZEROPAGE_R);
+					mode_zpx: next_state <= ZEROPAGE_X;
+					mode_zpy: next_state <= ZEROPAGE_Y;
+					default: next_state <= unexpected("ZEROPAGE");
+				endcase
+			end
+			ZEROPAGE_X, ZEROPAGE_Y: begin
+				if (ir.mode == mode_zpx | ir.mode == mode_zpy)
+					next_state <= to_opcode_unless_rmw(ZEROPAGE_R);
+				else
+					next_state <= unexpected("ZEROPAGE_X/Y");
+			end
+
+			// (zp,X)
 			XID_1: next_state <= XID_2;
 			XID_2: next_state <= XID_3;
 			XID_3: next_state <= XID_4;
 			XID_4: begin
-				case (ir_opcode)
-					// UO
-					SLO_XID, SRE_XID, RLA_XID, RRA_XID, ISC_XID, DCP_XID:
-						next_state <= XID_R;
-					default:
-						next_state <= ir_opcode;
-				endcase
+				if (ir.mode == mode_xid)
+					next_state <= to_opcode_unless_rmw(XID_R);
+				else
+					next_state <= unexpected("XID_4");
 			end
-			XID_R:
-				next_state <= ir_opcode;
+			XID_R: next_state <= ir_opcode;
 
+			// (zp),Y. Read-modify-writes always spend a cycle fixing the high byte.
 			IDY_1: next_state <= IDY_2;
 			IDY_2: next_state <= IDY_3;
 			IDY_3: begin
-				case (ir_opcode)
-					LDA_IDY, EOR_IDY, AND_IDY, ORA_IDY, ADC_IDY, SBC_IDY, CMP_IDY, STA_IDY,
-					// UO
-					LAX_IDY:
-						next_state <= ir_opcode;
-					// UO. Read-modify-write always spends a cycle fixing the high byte.
-					SLO_IDY, SRE_IDY, RLA_IDY, RRA_IDY, ISC_IDY, DCP_IDY:
-						next_state <= IDY_PAGE;
-					default: begin
-						$display("Unrecognized IR code IDY_3 %x", IR_in);
-						next_state <= ERROR;
-					end
-				endcase
+				if (ir.mode == mode_idy)
+					next_state <= to_opcode_unless_rmw(IDY_PAGE);
+				else
+					next_state <= unexpected("IDY_3");
 			end
 			IDY_PAGE: next_state <= IDY_R;
 			IDY_R: next_state <= ir_opcode;
 
+			// Stack and interrupt sequences
 			BRK_IMP_1: next_state <= BRK_IMP_2;
 			BRK_IMP_2: next_state <= BRK_IMP_3;
 			BRK_IMP_3: next_state <= BRK_IMP_4;
@@ -383,54 +268,6 @@ module control_state (
 			PLA_IMP_1: next_state <= PLA_IMP;
 			PLP_IMP_1: next_state <= PLP_IMP;
 
-			ZEROPAGE: begin
-				case (ir_opcode)
-					LDA_ZPG, LDX_ZPG, LDY_ZPG, EOR_ZPG, AND_ZPG, ORA_ZPG, ADC_ZPG, SBC_ZPG, CMP_ZPG, CPX_ZPG, CPY_ZPG, BIT_ZPG,
-					STA_ZPG, STX_ZPG, STY_ZPG,
-					// UO
-					LAX_ZPG, SAX_ZPG,
-					NOP_ZPGa, NOP_ZPGb, NOP_ZPGc:
-						next_state <= ir_opcode;
-					ASL_ZPG, LSR_ZPG, ROL_ZPG, ROR_ZPG, INC_ZPG, DEC_ZPG,
-					// UO
-					SLO_ZPG, SRE_ZPG, RLA_ZPG, RRA_ZPG, ISC_ZPG, DCP_ZPG:
-						next_state <= ZEROPAGE_R;
-					LDA_ZPX, LDY_ZPX, EOR_ZPX, AND_ZPX, ORA_ZPX, ADC_ZPX, SBC_ZPX, CMP_ZPX,
-					ASL_ZPX, LSR_ZPX, ROL_ZPX, ROR_ZPX, INC_ZPX, DEC_ZPX,
-					STA_ZPX, STY_ZPX,
-					// UO
-					SLO_ZPX, SRE_ZPX, RLA_ZPX, RRA_ZPX, ISC_ZPX, DCP_ZPX,
-					NOP_ZPXa, NOP_ZPXb, NOP_ZPXc, NOP_ZPXd, NOP_ZPXe, NOP_ZPXf:
-						next_state <= ZEROPAGE_X;
-					LDX_ZPY, STX_ZPY,
-					// UO
-					LAX_ZPY, SAX_ZPY:
-						next_state <= ZEROPAGE_Y;
-					default: begin
-						$display("Unrecognized IR code ZEROPAGE %x", IR_in);
-						next_state <= ERROR;
-					end
-				endcase
-			end
-			ZEROPAGE_X, ZEROPAGE_Y: begin
-				case (ir_opcode)
-					LDA_ZPX, LDY_ZPX, LDX_ZPY,
-					EOR_ZPX, AND_ZPX, ORA_ZPX, ADC_ZPX, SBC_ZPX, CMP_ZPX,
-					STA_ZPX, STY_ZPX, STX_ZPY,
-					// UO
-					LAX_ZPY, SAX_ZPY,
-					NOP_ZPXa, NOP_ZPXb, NOP_ZPXc, NOP_ZPXd, NOP_ZPXe, NOP_ZPXf:
-						next_state <= ir_opcode;
-					ASL_ZPX, LSR_ZPX, ROL_ZPX, ROR_ZPX, INC_ZPX, DEC_ZPX,
-					// UO
-					SLO_ZPX, SRE_ZPX, RLA_ZPX, RRA_ZPX, ISC_ZPX, DCP_ZPX:
-						next_state <= ZEROPAGE_R;
-					default: begin
-						$display("Unrecognized IR code ZEROPAGE_X/Y %x", IR_in);
-						next_state <= ERROR;
-					end
-				endcase
-			end
 			ERROR: begin
 				$display("Machine is in error state. Halting...");
 				$finish;

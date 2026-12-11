@@ -77,6 +77,9 @@ main :: proc() {
 	// Generate TOML filter file
 	generate_toml(parsed, script_dir)
 
+	// Generate per-opcode addressing mode and access from the opcode table
+	generate_opcode_info(script_dir)
+
 	fmt.println("Opcode constants generated successfully!")
 }
 
@@ -157,4 +160,167 @@ generate_toml :: proc(parsed: [dynamic]Opcode, script_dir: string) {
 			"Wrote to '~/Library/Application Support/org.surfer-project.surfer/mappings/6502-state.toml'",
 		)
 	}
+}
+
+// Instructions that store their operand
+@(private = "file")
+WRITES :: []string{"STA", "STX", "STY", "SAX", "SHA", "SHX", "SHY", "TAS"}
+// Instructions that read, modify and write back their operand (unless it's A)
+@(private = "file")
+READ_MODIFY_WRITES :: []string {
+	"ASL", "LSR", "ROL", "ROR", "INC", "DEC", "SLO", "RLA", "SRE", "RRA", "DCP", "ISC",
+}
+// Instructions that never touch the memory their operand points at
+@(private = "file")
+NO_ACCESS :: []string{"JMP", "JSR"}
+// Not implemented: they decode to the ERROR state
+@(private = "file")
+NOT_IMPLEMENTED :: []string{"JAM", "SHA", "SHX", "SHY", "TAS", "LAS"}
+
+@(private = "file")
+Opcode_Entry :: struct {
+	mnemonic: string,
+	mode:     string,
+	// The table's own cell, e.g. "ASL acc"
+	source:   string,
+}
+
+@(private = "file")
+contains :: proc(list: []string, s: string) -> bool {
+	for item in list {
+		if item == s {
+			return true
+		}
+	}
+	return false
+}
+
+// Writes verilog/svh/opCodeInfo.svh: for every opcode, its addressing mode,
+// what it does with its operand, and the opcode that redoes an indexed access
+// once the page is fixed. control_state.sv derives its transitions from these.
+generate_opcode_info :: proc(script_dir: string) {
+	table_path :=
+		filepath.join({script_dir, "scripts/6502_opcode_table.csv"}) or_else panic("Cannot join")
+	table_data :=
+		os.read_entire_file_from_path(table_path, context.allocator) or_else fmt.panicf(
+			"Failed to read %s",
+			table_path,
+		)
+	defer delete(table_data)
+
+	entries: [256]Opcode_Entry
+	row := 0
+	for line in strings.split_lines(string(table_data)) {
+		trimmed := strings.trim(line, " \t\r")
+		if len(trimmed) == 0 {
+			continue
+		}
+		cells := strings.split(trimmed, ",")
+		if len(cells) != 16 || row >= 16 {
+			fmt.panicf("%s: expected 16 rows of 16 cells", table_path)
+		}
+		for cell, col in cells {
+			parts := strings.fields(cell)
+			mode := parts[1]
+			switch mode {
+			case "acc":
+				mode = "imp"
+			case "___":
+				mode = "none"
+			}
+			if contains(NOT_IMPLEMENTED, parts[0]) {
+				mode = "none"
+			}
+			entries[row * 16 + col] = {parts[0], mode, strings.trim_space(cell)}
+		}
+		row += 1
+	}
+
+	access_of :: proc(e: Opcode_Entry) -> string {
+		switch e.mode {
+		case "none", "imp", "imm", "rel":
+			return "access_none"
+		}
+		switch {
+		case contains(NO_ACCESS, e.mnemonic):
+			return "access_none"
+		case contains(WRITES, e.mnemonic):
+			return "access_write"
+		case contains(READ_MODIFY_WRITES, e.mnemonic):
+			return "access_rmw"
+		}
+		return "access_read"
+	}
+
+	// abs,X / abs,Y / (zp),Y redo their access as the same instruction's
+	// abs or (zp,X) opcode, which reads or writes the fixed-up address
+	fixup_of :: proc(entries: ^[256]Opcode_Entry, e: Opcode_Entry) -> int {
+		target: string
+		switch e.mode {
+		case "abx", "aby":
+			target = "abs"
+		case "idy":
+			target = "xid"
+		case:
+			return 0
+		}
+		for other, op in entries {
+			if other.mnemonic == e.mnemonic && other.mode == target {
+				return op
+			}
+		}
+		fmt.panicf("No %v %v to fix up %v %v", e.mnemonic, target, e.mnemonic, e.mode)
+	}
+
+	sb := strings.builder_make()
+	defer strings.builder_destroy(&sb)
+
+	strings.write_string(
+		&sb,
+		`/* GENERATED (generateOpcodeConstants.odin) from scripts/6502_opcode_table.csv - DO NOT EDIT */
+`+"`"+`ifndef OP_CODE_INFO_SV
+`+"`"+`define OP_CODE_INFO_SV
+
+// How an opcode reaches its operand. Accumulator ops count as implied.
+typedef enum logic [3:0] {
+	mode_none, // Not implemented: JAM and the unstable SHA/SHX/SHY/TAS/LAS
+	mode_imp, mode_imm, mode_rel,
+	mode_zpg, mode_zpx, mode_zpy,
+	mode_abs, mode_abx, mode_aby, mode_ind,
+	mode_xid, mode_idy
+} addr_mode_t;
+
+// What an opcode does with the memory its operand points at
+typedef enum logic [1:0] {
+	access_none, access_read, access_write, access_rmw
+} access_t;
+
+typedef struct packed {
+	addr_mode_t mode;
+	access_t access;
+	// abs,X / abs,Y / (zp),Y: the same instruction's abs or (zp,X) opcode,
+	// which redoes the access once the high byte is fixed. Otherwise 0.
+	logic [7:0] fixup;
+} opcode_info_t;
+
+function automatic opcode_info_t opcode_info(logic [7:0] opcode);
+	case (opcode)
+`,
+	)
+	for e, op in entries {
+		fmt.sbprintf(
+			&sb,
+			"\t\t8'h%02x: return '{{mode_%v, %v, 8'h%02x}}; // %v\n",
+			op,
+			e.mode,
+			access_of(e),
+			fixup_of(&entries, e) if e.mode != "none" else 0,
+			e.source,
+		)
+	}
+	strings.write_string(&sb, "\tendcase\nendfunction\n\n`endif\n")
+
+	output_path :=
+		filepath.join({script_dir, "verilog/svh/opCodeInfo.svh"}) or_else panic("Cannot join")
+	os.write_entire_file(output_path, sb.buf[:]) or_else panic("Cannot write")
 }
