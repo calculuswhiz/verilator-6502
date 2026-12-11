@@ -404,6 +404,10 @@ module control_signal
 		IRQH_en = 0; IRQL_en = 0;
 		memd_en = 0;
 
+		// Memory: read unless a state writes. Without this default, a state
+		// that touches no memory would keep the last state's read/write.
+		mem_rW = 1;
+
 		// Load:
 		X_ld = 0;
 		Y_ld = 0;
