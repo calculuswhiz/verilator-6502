@@ -4,14 +4,20 @@
 ;  BCC, BCS, BEQ, BNE, BPL, BMI, BVC, BVS
 ; Flag instructions:
 ;  CLC, SEC, CLI, SEI, (CLD), (SED), CLV
-; BIT
-; SED, CLD not supported (yet)
+; BIT absolute
+; (BIT zero page, SED and CLD are in bit_decimal)
 
 ; 8000-fff9
 start_program_ROM:
 
   ; Branch cycles are spelled out so a wrong branch decision fails here.
   ; 2 = not taken, 3 = taken, 4 = taken across a page.
+
+  ; Clearing a flag that's already clear leaves it clear
+  clc               ; expect P=-
+  cld               ; expect P=-
+  cli               ; expect P=-
+  clv               ; expect P=-
 
   ; Not taken. P is clear right now
   bcs error_zone    ; expect cycles=2

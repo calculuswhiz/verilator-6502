@@ -9,6 +9,8 @@ module CountReg (
 	input load_l,
     
     // These both override the load signals
+    // L_inc increments L only, wrapping within the page like the NMOS 6502
+    // (2A03) does for zero page pointers and JMP ($xxff).
     input L_inc,
     // If invalid: (Note that inc overrides dec)
     input H_inc,
@@ -28,8 +30,10 @@ module CountReg (
             data.h <= 8'h00;
             // Allow loading L if desired.
             data.l <= load_l ? reg_in.l : data.l;
-        end else if (L_inc)
-            data <= data + 1'b1;
+        end else if (L_inc) begin
+            data.h <= data.h;
+            data.l <= data.l + 1'b1;
+        end
         else if (H_inc) begin
             data.h <= data.h + 1'b1;
             data.l <= data.l;

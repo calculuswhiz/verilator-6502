@@ -47,6 +47,7 @@ module control_signal (
 	// Selection:
 	output s_mux_src Smux_sel,
 	output a_mux_src Amux_sel,
+	output x_mux_src Xmux_sel,
 
 	output alu_mux_src_a ALU_Amux_sel,
 	output alu_mux_src_b ALU_Bmux_sel,
@@ -251,27 +252,36 @@ module control_signal (
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
 	endfunction
 
+	// A = A AND M, then C = N
 	function void do_anc();
-		do_alu(alu_and, aluSel_a_A, aluSel_b_data_bus);
-		A_ld = 1;
-		mask_alu_p('{N: 1, V: 0, Z: 1, C: alu_flags_in.N});
+		do_and();
+		ctl_pvect.C = alu_flags_in.N;
 	endfunction
 
+	// A = (A AND M) >> 1
 	function void do_alr();
 		do_alu(alu_alr, aluSel_a_A, aluSel_b_data_bus);
 		A_ld = 1;
+		Amux_sel = aSel_ALU_out;
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
 	endfunction
 
+	// A = (A AND M) ROR 1, then C = bit 6 and V = bit 6 XOR bit 5 (done in the ALU)
 	function void do_arr();
-		do_alr();
-		C_ctl = 1;
+		do_alu(alu_arr, aluSel_a_A, aluSel_b_data_bus);
+		C_ctl = P_in.C;
+		A_ld = 1;
+		Amux_sel = aSel_ALU_out;
+		mask_alu_p('{N: 1, V: 1, Z: 1, C: 1});
 	endfunction
 
+	// X = (A AND X) - M, without borrow in. Flags as CMP
 	function void do_axs();
-		do_sbc();
+		do_alu(alu_adc, aluSel_a_AX, aluSel_b_data_bus);
+		b_invert = 1;
 		C_ctl = 1;
 		X_ld = 1;
+		Xmux_sel = xSel_ALU_out;
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
 	endfunction
 
@@ -322,6 +332,7 @@ module control_signal (
 		// Selection:
 		Smux_sel = sSel_data_bus;
 		Amux_sel = aSel_data_bus;
+		Xmux_sel = xSel_data_bus;
 		ALU_Amux_sel = aluSel_a_A; ALU_Bmux_sel = aluSel_b_A;
 		PCLmux_sel = pclSel_data_bus; PCHmux_sel = pchSel_data_bus;
 		DLmux_sel = dlSel_data_bus; DHmux_sel = dhSel_data_bus;
@@ -745,10 +756,10 @@ module control_signal (
 				do_asl_acc();
 			end
 			CLC_IMP, CLD_IMP, CLI_IMP, CLV_IMP: begin
-				ctl_pvect.C ^= state[7:5] == 3'b000;
-				ctl_pvect.D ^= state[7:5] == 3'b110;
-				ctl_pvect.I ^= state[7:5] == 3'b010;
-				ctl_pvect.V ^= state[7:5] == 3'b101;
+				ctl_pvect.C &= state[7:5] != 3'b000;
+				ctl_pvect.D &= state[7:5] != 3'b110;
+				ctl_pvect.I &= state[7:5] != 3'b010;
+				ctl_pvect.V &= state[7:5] != 3'b101;
 				P_ld = 1;
 			end
 			DEX_IMP, DEY_IMP: begin

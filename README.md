@@ -34,6 +34,8 @@ Each program in `6502-code/ROM/*.test.asm` states its expected results in its ow
 
 Every instruction's cycle count is also checked against `scripts/6502_opcode_cycles.csv`. Failures point at the source line, e.g. `6502-code/ROM/stack.test.asm:12: `pha`: [$01ff] expected $ff, got $00`. To add a program, write the `.asm` (end it with `trap: jmp trap`) and add a one-line test to `tests/odin/Components/topLevel/asm_tests.odin`. The full syntax is at the top of `asm_runner.odin`.
 
+`xa` can't assemble unofficial opcodes, so `#include "./6502-code/unofficial_opcodes.asm"` and write them as macros named after their `PcState`, e.g. `SLO_ZPG($10)` or `ANC_IMMa($80)`.
+
 ## Structure
 
 - odin testbenches are in `tests/odin`.
@@ -53,7 +55,10 @@ Every instruction's cycle count is also checked against `scripts/6502_opcode_cyc
 - SLO_ZPX, SRE_ZPX, RLA_ZPX, RRA_ZPX, ISC_ZPX, DCP_ZPX,
 - LAX_ZPY, SAX_ZPY
 - LAX_XID, SAX_XID
+- SLO_XID, SRE_XID, RLA_XID, RRA_XID, ISC_XID, DCP_XID
+- SLO_IDY, SRE_IDY, RLA_IDY, RRA_IDY, ISC_IDY, DCP_IDY
+- LAX_IDY, LAX_ABY, LAS_ABY
 
 ## Left to test
 
-Any unofficial opcodes. Reference: https://www.oxyron.de/html/opcodes02.html
+Unofficial opcodes not yet in `unofficial_imm.test.asm`. Reference: https://www.oxyron.de/html/opcodes02.html

@@ -63,6 +63,8 @@ module control_state (
 
 			// States that are ready to fetch if page is not invalid
 			ADC_ABX, AND_ABX, CMP_ABX, EOR_ABX, LDA_ABX, LDY_ABX, ORA_ABX, SBC_ABX,
+			// LDX abs,Y is $be, so it shares with $ae like the _ABX ones
+			LDX_ABY,
 			LDA_IDY, EOR_IDY, AND_IDY, ORA_IDY, ADC_IDY, SBC_IDY, CMP_IDY,
 			// UO
 			LAX_ABY, LAS_ABY: begin
@@ -71,7 +73,7 @@ module control_state (
 					? (cpu_state)'(state - 12'h10)
 					: fetch;
 			end
-			ADC_ABY, AND_ABY, CMP_ABY, EOR_ABY, LDA_ABY, LDX_ABY, ORA_ABY, SBC_ABY : begin
+			ADC_ABY, AND_ABY, CMP_ABY, EOR_ABY, LDA_ABY, ORA_ABY, SBC_ABY : begin
 				next_state <= page_invalid_state != page_normal
 					// Share with _ABS, e.g. 39 -> 2d
 					? (cpu_state)'(state - 12'h0c)
