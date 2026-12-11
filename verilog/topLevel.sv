@@ -94,7 +94,9 @@ module topLevel
 	wire word_t Tmbuf_out;
 	wire word_t Tdbuf_out;
 	wire PFlags ctl_pvect;
-	logic [7:0] P_out;
+	PFlags P_out;
+	// P as PHP and BRK push it
+	PFlags P_pushed;
 	wire [7:0] Pbuf_out;
 	wire [7:0] ctl_irvect;
 	logic [7:0] IR_out;
@@ -121,7 +123,7 @@ module topLevel
 	logic [7:0] DLmux_out;
 	wire [7:0] DHmux_out;
 	logic [7:0] TLmux_out;
-	wire [7:0] Pmux_out;
+	PFlags Pmux_out;
 	wire [7:0] IRmux_out;
 	wire [7:0] IRQLmux_out;
 
@@ -364,15 +366,23 @@ module topLevel
 	// Bit 5 always reads 1. B (bit 4) isn't a flag: it exists only in the copy
 	// of P that PHP and BRK push, so P never stores it and its bus driver
 	// sets it. (A hardware IRQ or NMI would push it clear.)
-	assign Pmux_out = (8'b0010_0000
-		| (Pmux_sel == pSel_ctl_pvect ? ctl_pvect : data_bus)) & 8'b1110_1111;
+	always_comb begin
+		Pmux_out = Pmux_sel == pSel_ctl_pvect ? ctl_pvect : data_bus;
+		Pmux_out.ONE = 1;
+		Pmux_out.B = 0;
+	end
 
 	always_ff @(posedge clk) begin
 		if (P_ld)
 			P_out <= Pmux_out;
 	end
 
-	assign Pbuf_out = Pd_en ? P_out | 8'b0001_0000 : 8'h00;
+	always_comb begin
+		P_pushed = P_out;
+		P_pushed.B = 1;
+	end
+
+	assign Pbuf_out = Pd_en ? P_pushed : 8'h00;
 
 	// #endregion
 
