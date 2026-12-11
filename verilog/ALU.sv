@@ -10,11 +10,7 @@ module ALU
 
 	input aluop_t operation,
 
-	// Arithmetic flags:
-	output logic negative,
-	output logic overflow,
-	output logic zero,
-	output logic carry,
+	output alu_flags_t flags,
 
 	output logic [7:0] f
 );
@@ -67,15 +63,15 @@ module ALU
 
 		// From NESDEV +: (result ^ A) & (result ^ memory) & $80
 		// From NESDEV -: (result ^ A) & (result ^ ~memory) & $80
-		overflow = (result[7] ^ a[7]) & (result[7] ^ b_2_prime[7]);
-		carry = result[8];
+		flags.V = (result[7] ^ a[7]) & (result[7] ^ b_2_prime[7]);
+		flags.C = result[8];
 		// ARR's C and V come from bits 6 and 5 of the rotated result
 		if (operation == alu_arr) begin
-			carry = result[6];
-			overflow = result[6] ^ result[5];
+			flags.C = result[6];
+			flags.V = result[6] ^ result[5];
 		end
-		negative = result[7];
-		zero = result[7:0] == 0;
+		flags.N = result[7];
+		flags.Z = result[7:0] == 0;
 		f = result[7:0];
 	end
 

@@ -15,10 +15,7 @@ VALU_Ports :: struct {
 	b_invert:  ^u8, // input [0:0]
 	carryIn:   ^u8, // input [0:0]
 	operation: ^u8, // input [3:0]
-	negative:  ^u8, // output [0:0]
-	overflow:  ^u8, // output [0:0]
-	zero:      ^u8, // output [0:0]
-	carry:     ^u8, // output [0:0]
+	flags:     ^u8, // output [3:0]
 	f:         ^u8, // output [7:0]
 }
 

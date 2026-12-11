@@ -236,10 +236,7 @@ module topLevel
 		.b_invert(b_invert),
 		.carryIn(C_in),
 		.operation(aluop),
-		.negative(alu_flags.N),
-		.overflow(alu_flags.V),
-		.zero(alu_flags.Z),
-		.carry(alu_flags.C),
+		.flags(alu_flags),
 		.f(ALU_out[7:0])
 	);
 
