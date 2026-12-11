@@ -13,8 +13,8 @@ start_program_ROM:
   ldx #$ff
   txs
 
-  ; Pushes PCH, PCL (of trap, skipping the padding byte), then P
-  brk               ; expect PC=interrupt_routine P=NBI [$01ff]=$80 [$01fe]=$05 [$01fd]=$a0
+  ; Pushes PCH, PCL (of trap, skipping the padding byte), then P with B set
+  brk               ; expect PC=interrupt_routine P=NI [$01ff]=$80 [$01fe]=$05 [$01fd]=$b0
   nop ; Padding byte
 
 trap: jmp trap
@@ -23,7 +23,7 @@ bounds:
   .dsb $9000 - bounds
 
 interrupt_routine:
-  rti               ; expect PC=trap P=N
+  rti               ; expect PC=trap P=N ; RTI drops the pushed B
 
 end_program_ROM:
   .dsb    $fffa - end_program_ROM

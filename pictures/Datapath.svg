@@ -41,7 +41,7 @@
 <text x="660" y="48" class="lgd" font-weight="bold">Notes</text>
 <text x="660" y="72" class="lgd">Mux pins are labelled with the select value that picks them.</text>
 <text x="660" y="92" class="lgd">PCL_inc counts all 16 bits of PC; reset loads $fffc.</text>
-<text x="660" y="112" class="lgd">P bit 5 always reads 1.</text>
+<text x="660" y="112" class="lgd">P bit 5 always reads 1; bit 4 (B) reads 0 but is pushed as 1.</text>
 <text x="660" y="132" class="lgd">$ff and $fe/$ff address the BRK/IRQ vector at $fffe/$ffff.</text>
 <text x="660" y="152" class="lgd">mem_rData also goes to CTL, to decode the next opcode early.</text>
 <rect class="ctlbox" x="1280.7" y="34" width="640.0" height="118"/>

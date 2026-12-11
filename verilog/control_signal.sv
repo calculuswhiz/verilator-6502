@@ -16,7 +16,7 @@ module control_signal
 	input cpu_state state,
 
 	output logic [7:0] ctl_irvect,
-	// The P register [7:0] is: NV1B_DIZC
+	// The P register [7:0] is: NV1B_DIZC (see PFlags)
 	output PFlags ctl_pvect,
 
 	// Control signals:
@@ -601,7 +601,6 @@ module control_signal
 				S_dec = 1;
 				setDataBusSource(db_src_Pd);
 				ctl_pvect.I = 1;
-				ctl_pvect.B = 1;
 				P_ld = 1;
 			end
 			BRK_IMP_5: begin
