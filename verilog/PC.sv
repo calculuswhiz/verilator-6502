@@ -22,12 +22,12 @@ module PC (
 	localparam INITIAL_VALUE = 0;
 	localparam RESET_VECTOR = 16'hfffc;
 
-	word_t data;
+	// Power-on value, before any reset
+	/* verilator lint_off PROCASSINIT */
+	word_t data = INITIAL_VALUE;
+	/* verilator lint_on PROCASSINIT */
 
-	initial
-		data = INITIAL_VALUE;
-
-	always @ (posedge clk) begin
+	always_ff @(posedge clk) begin
 		if (~reset_n)
 			data <= RESET_VECTOR;
 		else if (L_inc)

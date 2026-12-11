@@ -70,7 +70,12 @@ module control_signal (
 
 	output logic mem_rW,
 
-	output page_invalid_state_t page_invalid_state,
+	// Latched in the decode block below, which also reads it
+	/* verilator lint_off PROCASSINIT */
+	/* verilator lint_off UNOPTFLAT */
+	output page_invalid_state_t page_invalid_state = page_normal,
+	/* verilator lint_on UNOPTFLAT */
+	/* verilator lint_on PROCASSINIT */
 	output logic [7:0] next_state_path
 );
 
@@ -366,7 +371,9 @@ module control_signal (
 		setDataBusSource(db_src_ALUd);
 	endfunction
 
-	always @ (state, P_in, alu_flags_in, IR_in, mem_data) begin
+	// A latch, not plain combinational logic: page_invalid_state keeps its
+	// value in states that don't assign it.
+	always_latch begin
 		/* Default output assignments */
 		ctl_pvect = P_in;
 		ctl_irvect = 8'h00;

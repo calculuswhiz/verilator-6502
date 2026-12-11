@@ -14,12 +14,12 @@ module SPReg (
 	output [7:0] out
 );
 
-logic [7:0] data;
+// Power-on value, before any reset
+/* verilator lint_off PROCASSINIT */
+logic [7:0] data = 8'h00;
+/* verilator lint_on PROCASSINIT */
 
-initial
-	data = 8'h00;
-
-always @(posedge clk or negedge rst_n) begin 
+always_ff @(posedge clk or negedge rst_n) begin 
 	if(~rst_n)
 		data <= 0;
 	else if(inc)

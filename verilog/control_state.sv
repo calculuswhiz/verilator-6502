@@ -8,14 +8,17 @@ module control_state (
 	input [7:0] IR_in,
 	/* verilator lint_off UNUSEDSIGNAL */
 	// Not all bits used by CPU in 6502
-	PFlags P_in,
+	input PFlags P_in,
 	/* verilator lint_on UNUSEDSIGNAL */
 	input page_invalid_state_t page_invalid_state,
 
 	input logic [7:0] next_state_path,
 	input [7:0] mem_data,
 
-	output cpu_state state,
+	// Power-on state is boot_1, before any reset
+	/* verilator lint_off PROCASSINIT */
+	output cpu_state state = boot_1,
+	/* verilator lint_on PROCASSINIT */
 	// High during opcode-fetch cycles (like the 6502's SYNC pin). Debug only.
 	output logic sync
 );
@@ -120,7 +123,7 @@ module control_state (
 		endcase
 	endfunction
 
-	always @(negedge clk) begin
+	always_ff @(negedge clk) begin
 		let ir_opcode = (cpu_state)'({4'h0, IR_in});
 		if (state[11:8] == 4'h0)
 			next_state <= after_opcode();
@@ -280,7 +283,7 @@ module control_state (
 		endcase
 	end
 
-	always @(posedge clk) begin
+	always_ff @(posedge clk) begin
 		state <= ~forceReset_n ? boot_1 : next_state;
 	end
 

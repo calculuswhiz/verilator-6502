@@ -70,7 +70,10 @@ module topLevel (
 	// Other ALU signals:
 	aluop_t aluop;
 	wire b_invert;
+	// The control block reads these flags while also choosing the ALU's inputs
+	/* verilator lint_off UNOPTFLAT */
 	alu_flags_t alu_flags;
+	/* verilator lint_on UNOPTFLAT */
 	wire C_in;
 
 	// GP-Buses:
@@ -137,27 +140,27 @@ module topLevel (
 
 	// See the datapath diagram for more info
 
-	assign membuf_out = (mem_rW & memd_en) ? mem_rData : 8'bz;
+	assign membuf_out = (mem_rW & memd_en) ? mem_rData : 8'h00;
 
 	// #region X
 
-	always @ (posedge clk) begin 
+	always_ff @(posedge clk) begin
 		if (X_ld)
 			X_out <= Xmux_sel == xSel_ALU_out ? ALU_out : data_bus;
 	end
 
-	assign Xbuf_out = X_en ? X_out : 8'bz;
+	assign Xbuf_out = X_en ? X_out : 8'h00;
 
 	// #endregion
 
 	// #region Y
 
-	always @ (posedge clk) begin 
+	always_ff @(posedge clk) begin
 		if (Y_ld)
 			Y_out <= data_bus;
 	end
 
-	assign Ybuf_out = Y_en ? Y_out : 8'bz;
+	assign Ybuf_out = Y_en ? Y_out : 8'h00;
 
 	// #endregion
 
@@ -175,16 +178,16 @@ module topLevel (
 		.out(S_out)
 	);
 
-	assign Sdbuf_out = Sd_en ? S_out : 8'bz;
-	assign Smbuf_out = Sm_en ? S_out : 8'bz;
+	assign Sdbuf_out = Sd_en ? S_out : 8'h00;
+	assign Smbuf_out = Sm_en ? S_out : 8'h00;
 
-	assign Spagebuf_out = Spagem_en ? 8'h01 : 8'bz;
+	assign Spagebuf_out = Spagem_en ? 8'h01 : 8'h00;
 
 	// #endregion
 
 	// #region ALU
 
-	always @(*) begin
+	always_comb begin
 		case (ALU_Amux_sel)
 			aluSel_a_A: 
 				ALU_Amux_out = A_out;
@@ -205,7 +208,7 @@ module topLevel (
 		endcase
 	end
 
-	always @(*) begin
+	always_comb begin
 		case (ALU_Bmux_sel)
 			aluSel_b_A: 
 				ALU_Bmux_out = A_out;
@@ -239,8 +242,8 @@ module topLevel (
 		.f(ALU_out[7:0])
 	);
 
-	assign ALUdbuf_out = ALUd_en ? ALU_out : 8'bz;
-	assign ALUmbuf_out = ALUm_en ? ALU_out : 8'bz;
+	assign ALUdbuf_out = ALUd_en ? ALU_out : 8'h00;
+	assign ALUmbuf_out = ALUm_en ? ALU_out : 8'h00;
 
 	// #endregion
 
@@ -248,12 +251,12 @@ module topLevel (
 
 	assign Amux_out = Amux_sel == aSel_data_bus ? data_bus : ALU_out;
 
-	always @ (posedge clk) begin 
+	always_ff @(posedge clk) begin
 		if (A_ld)
 			A_out <= Amux_out;
 	end
 
-	assign Abuf_out = A_en ? A_out : 8'bz;
+	assign Abuf_out = A_en ? A_out : 8'h00;
 
 	// #endregion
 
@@ -281,11 +284,11 @@ module topLevel (
 		.PC_out(PC_out)
 	);
 
-	assign PCdbuf_out.l = PCLd_en ? PC_out.l : 8'bz;
-	assign PCmbuf_out.l = PCLm_en ? PC_out.l : 8'bz;
+	assign PCdbuf_out.l = PCLd_en ? PC_out.l : 8'h00;
+	assign PCmbuf_out.l = PCLm_en ? PC_out.l : 8'h00;
 
-	assign PCdbuf_out.h = PCHd_en ? PC_out.h : 8'bz;
-	assign PCmbuf_out.h = PCHm_en ? PC_out.h : 8'bz;
+	assign PCdbuf_out.h = PCHd_en ? PC_out.h : 8'h00;
+	assign PCmbuf_out.h = PCHm_en ? PC_out.h : 8'h00;
 
 	// #endregion
 
@@ -311,17 +314,17 @@ module topLevel (
 		.reg_out(D_out)
 	);
 
-	assign Ddbuf_out.l = DLd_en ? D_out.l : 8'bz;
-	assign Dmbuf_out.l = DLm_en ? D_out.l : 8'bz;
+	assign Ddbuf_out.l = DLd_en ? D_out.l : 8'h00;
+	assign Dmbuf_out.l = DLm_en ? D_out.l : 8'h00;
 
-	assign Ddbuf_out.h = DHd_en ? D_out.h : 8'bz;
-	assign Dmbuf_out.h = DHm_en ? D_out.h : 8'bz;
+	assign Ddbuf_out.h = DHd_en ? D_out.h : 8'h00;
+	assign Dmbuf_out.h = DHm_en ? D_out.h : 8'h00;
 
 	// #endregion
 
 	// #region T (transfers data from memory)
 
-	always @(*) begin
+	always_comb begin
 		case (TLmux_sel)
 			tlSel_data_bus : TLmux_out = data_bus;
 			tlSel_memory_bus_l : TLmux_out = memory_bus.l;
@@ -343,11 +346,11 @@ module topLevel (
 		.reg_out(T_out)
 	);
 
-	assign Tdbuf_out.l = TLd_en ? T_out.l : 8'bz;
-	assign Tmbuf_out.l = TLm_en ? T_out.l : 8'bz;
+	assign Tdbuf_out.l = TLd_en ? T_out.l : 8'h00;
+	assign Tmbuf_out.l = TLm_en ? T_out.l : 8'h00;
 
-	assign Tdbuf_out.h = THd_en ? T_out.h : 8'bz;
-	assign Tmbuf_out.h = THm_en ? T_out.h : 8'bz;
+	assign Tdbuf_out.h = THd_en ? T_out.h : 8'h00;
+	assign Tmbuf_out.h = THm_en ? T_out.h : 8'h00;
 
 	// #endregion
 
@@ -357,12 +360,12 @@ module topLevel (
 	assign Pmux_out =  8'b0010_0000 
 		| (Pmux_sel == pSel_ctl_pvect ? ctl_pvect : data_bus);
 
-	always @ (posedge clk) begin 
+	always_ff @(posedge clk) begin
 		if (P_ld)
 			P_out <= Pmux_out;
 	end
 
-	assign Pbuf_out = Pd_en ? P_out : 8'bz;
+	assign Pbuf_out = Pd_en ? P_out : 8'h00;
 
 	// #endregion
 
@@ -370,12 +373,12 @@ module topLevel (
 
 	assign IRmux_out = IRmux_sel == irSel_data_bus ? data_bus : ctl_irvect;
 
-	always @ (posedge clk) begin 
+	always_ff @(posedge clk) begin
 		if (IR_ld)
 			IR_out <= IRmux_out;
 	end
 
-	assign IRbuf_out = IR_en ? IR_out : 8'bz;
+	assign IRbuf_out = IR_en ? IR_out : 8'h00;
 
 	// #endregion
 
@@ -432,16 +435,18 @@ module topLevel (
 
 	// #region Interrupts
 
-	assign IRQbuf_out.h = IRQH_en ? 8'hff : 8'bz;
+	assign IRQbuf_out.h = IRQH_en ? 8'hff : 8'h00;
 
 	assign IRQLmux_out = IRQLmux_sel == irqlSel_fe ? 8'hfe : 8'hff;
-	assign IRQbuf_out.l = IRQL_en ? IRQLmux_out : 8'bz;
+	assign IRQbuf_out.l = IRQL_en ? IRQLmux_out : 8'h00;
 
 	// #endregion
 
-	// #region tristate unions
+	// #region bus unions
 
-	// A little hack to get verilator to cooperate (no tristate construct issue):
+	// The buses are AND-OR muxes rather than tristates: each disabled buffer
+	// drives 0, so ORing them leaves the enabled one. (Driving 'z here would
+	// give X in a 4-state simulator, where 0 | z is x.)
 	assign data_bus = Xbuf_out
 		| Ybuf_out
 		| Sdbuf_out
