@@ -34,18 +34,22 @@ all:
 
 # Verilate a module, then compile only its model (libV<module>.a).
 # These targets never exist as files, so they always run; Verilator's own
-# up-to-date check (which also tracks `include`d files) skips unchanged ones.
+# up-to-date check (which also tracks the package files) skips unchanged ones.
 # Not using `verilator --build`: it also rebuilds the shared runtime
 # (libverilated.a) every time any module is re-verilated.
 MODULES = ALU CountReg PC SPReg topLevel
+# Shared types live in SystemVerilog packages. Verilator must read a package
+# before anything that imports it, so they go first on every command line,
+# and --top-module keeps the output named after the module, not the first file.
+PACKAGES = $(sort $(wildcard ./verilog/pkg/*.sv))
 MODEL_TARGETS = $(MODULES:%=./obj_dir/lib%.a)
 JOBS ?= $(shell sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)
 
 .PHONY: $(MODEL_TARGETS)
 $(MODEL_TARGETS): ./obj_dir/lib%.a:
-	verilator --cc -Wall --trace -I"./verilog" \
+	verilator --cc -Wall --trace --top-module $* -I"./verilog" \
 		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
-		./verilog/$*.sv $(VERILATOR_FLAGS)
+		$(PACKAGES) ./verilog/$*.sv $(VERILATOR_FLAGS)
 	make -C obj_dir -f V$*.mk libV$*.a -j$(JOBS)
 
 # Verilator's C++ runtime, shared by every model. It doesn't depend on any

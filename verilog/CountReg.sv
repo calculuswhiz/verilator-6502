@@ -1,8 +1,9 @@
-`include "./svh/word.svh"
 // This is used for the D and T registers. (Not PC as reset logic differs)
 // It is useful because it is 16 bits and can correct invalidation 
 // (i.e. page crossings), if necessary.
-module CountReg (
+module CountReg
+	import cpu_pkg::*;
+(
 	input clk,
 
 	input load_h,

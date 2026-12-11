@@ -1,11 +1,10 @@
-`include "./svh/PFlags.svh"
-`include "./svh/alu_flags.svh"
-`include "./svh/muxSignals.svh"
-`include "./svh/page_invalid_state_t.svh"
-
 // This is what issues the control signals necessary for the processor to run.
 // Also, determines next state
-module control (
+module control
+	import cpu_pkg::*;
+	import control_pkg::*;
+	import cpu_state_pkg::*;
+(
 	input forceReset_n,
 
 	input clk,

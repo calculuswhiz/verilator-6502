@@ -1,8 +1,8 @@
-`include "./svh/PFlags.svh"
-`include "./svh/page_invalid_state_t.svh"
-`include "./svh/opCodeInfo.svh"
-
-module control_state (
+module control_state
+	import cpu_pkg::*;
+	import cpu_state_pkg::*;
+	import opcode_info_pkg::*;
+(
 	input forceReset_n,
 	input clk,
 	input [7:0] IR_in,

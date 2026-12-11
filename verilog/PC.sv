@@ -1,7 +1,7 @@
-`include "./svh/word.svh"
-
 // Program counter, which is a lot like the CountReg, except for its reset
-module PC (
+module PC
+	import cpu_pkg::*;
+(
 	input clk,
 
 	input load_pc_h,

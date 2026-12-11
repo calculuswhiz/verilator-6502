@@ -1,9 +1,9 @@
 ; Macros for the unofficial opcodes, which xa can't assemble. Names match
-; PcState / opCodeHex.svh. Use like an instruction - `SLO_ZPG($10)`,
+; PcState / cpu_state_pkg.sv. Use like an instruction - `SLO_ZPG($10)`,
 ; `ANC_IMMa($80)`, `SLO_ABS(label)`, or a bare `NOP_IMPa` for implied ones.
 ; Operands are expressions, so `#` is not used for immediates.
 ;
-; Defines only, so it can be included anywhere. Regenerate if opCodeHex.svh
+; Defines only, so it can be included anywhere. Regenerate if cpu_state_pkg.sv
 ; gains or renames unofficial opcodes.
 
 #define SLO_XID(a) .byte $03, a

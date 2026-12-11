@@ -1,11 +1,8 @@
-`include "./svh/PFlags.svh"
-`include "./svh/alu_flags.svh"
-`include "./svh/word.svh"
-`include "./svh/aluops.svh"
-`include "./svh/opCodeHex.svh"
-`include "./svh/muxSignals.svh"
-
-module topLevel (
+module topLevel
+	import cpu_pkg::*;
+	import control_pkg::*;
+	import cpu_state_pkg::*;
+(
 	input clk,
 	input forceReset_n,
 
