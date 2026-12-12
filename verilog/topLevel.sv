@@ -11,7 +11,9 @@ module topLevel
 	/* verilator lint_off UNOPTFLAT */
 	output [7:0] mem_wData,
 	/* verilator lint_on UNOPTFLAT */
-	output word_t mem_address,
+	// The 16-bit ports are plain vectors, not word_t, so the VCD shows their
+	// whole value: --trace-structs would split a word_t into h and l.
+	output logic [15:0] mem_address,
 
 	output [7:0] dbg_IR_out,
 	output [7:0] dbg_A_out,
@@ -19,9 +21,9 @@ module topLevel
 	output [7:0] dbg_Y_out,
 	output [7:0] dbg_S_out,
 	output PFlags dbg_P_out,
-	output word_t dbg_D_out,
-	output word_t dbg_T_out,
-	output word_t dbg_PC_out,
+	output logic [15:0] dbg_D_out,
+	output logic [15:0] dbg_T_out,
+	output logic [15:0] dbg_PC_out,
 	output cpu_state dbg_state_out,
 	output dbg_sync
 );
