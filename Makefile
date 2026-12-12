@@ -10,26 +10,15 @@ VERILATOR_FLAGS += -CFLAGS $(CFLAGS)
 # IMPORTANT: If on mac, make sure you are using llvm's clang.
 CXX := clang++
 
+# Steps that don't depend on each other run at the same time, up to JOBS at
+# once. Use `make JOBS=1` to run them one by one, with their output in order.
+JOBS ?= $(shell sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)
+MAKEFLAGS += -j$(JOBS)
+
+# What this builds is listed at the end, after the variables it uses.
 .PHONY: all
 all:
 	rm -f ./vcd_out/*.vcd
-	make assemble
-
-	make ./obj_dir/libALU.a
-	make ./obj_dir/libCountReg.a
-	make ./obj_dir/libPC.a
-	make ./obj_dir/libSPReg.a
-	make ./obj_dir/libtopLevel.a
-	make ./obj_dir/libverilated.a
-
-	make ./obj_dir/VerilatedContext.binding.a
-	make ./obj_dir/VerilatedVcdC.binding.a
-	make ./obj_dir/VerilatorStatic.binding.a
-	make ./obj_dir/VALU.binding.a
-	make ./obj_dir/VCountReg.binding.a
-	make ./obj_dir/VPC.binding.a
-	make ./obj_dir/VSPReg.binding.a
-	make ./obj_dir/VtopLevel.binding.a
 
 # Verilate a module, then compile only its model (libV<module>.a).
 # These targets never exist as files, so they always run; Verilator's own
@@ -44,19 +33,23 @@ MODULES = ALU CountReg PC SPReg topLevel
 PACKAGES = ./verilog/pkg/cpu_pkg.sv \
 	$(filter-out ./verilog/pkg/cpu_pkg.sv,$(sort $(wildcard ./verilog/pkg/*.sv)))
 MODEL_TARGETS = $(MODULES:%=./obj_dir/lib%.a)
-JOBS ?= $(shell sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)
 
+# Models are compiled at the same time in one folder, and Verilator's makefiles
+# read every .d file there, even one another model is still writing. Setting
+# DEPS limits each to its own.
 .PHONY: $(MODEL_TARGETS)
 $(MODEL_TARGETS): ./obj_dir/lib%.a:
 	verilator --cc -Wall --trace --trace-structs --top-module $* -I"./verilog" \
 		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
 		$(PACKAGES) ./verilog/$*.sv $(VERILATOR_FLAGS)
-	make -C obj_dir -f V$*.mk libV$*.a -j$(JOBS)
+	$(MAKE) -C obj_dir -f V$*.mk libV$*.a CXX=$(CXX) \
+		DEPS='$$(wildcard V$*.d V$*__*.d)'
 
 # Verilator's C++ runtime, shared by every model. It doesn't depend on any
 # design, so build it once (via any module's generated makefile) and leave it.
 ./obj_dir/libverilated.a: | ./obj_dir/libALU.a
-	make -C obj_dir -f VALU.mk libverilated.a -j$(JOBS)
+	$(MAKE) -C obj_dir -f VALU.mk libverilated.a CXX=$(CXX) \
+		DEPS='$$(wildcard verilated*.d)'
 
 ./obj_dir/VerilatedContext.binding.a: ./tests/bindings/VerilatedContext.binding.cpp
 	clang++ -fPIC -c ./tests/bindings/VerilatedContext.binding.cpp \
@@ -83,6 +76,13 @@ GEN_BINDINGS = ./obj_dir/generateBindings
 $(GEN_BINDINGS): ./scripts/generateBindings.odin
 	odin build ./scripts/generateBindings.odin -file -out:$@
 
+# Verilating a module writes its header. This recipe does nothing, but make only
+# looks at the header again if there is one, so that the bindings are rebuilt
+# when Verilator rewrote the header and not otherwise.
+MODEL_HEADERS = $(MODULES:%=./obj_dir/V%.h)
+$(MODEL_HEADERS): ./obj_dir/V%.h: ./obj_dir/lib%.a
+	@:
+
 BINDING_TARGETS = $(MODULES:%=./obj_dir/V%.binding.a)
 $(BINDING_TARGETS): ./obj_dir/V%.binding.a: ./obj_dir/V%.h $(GEN_BINDINGS)
 	$(GEN_BINDINGS) $* ./obj_dir/V$*.h ./obj_dir/V$*.binding.cpp \
@@ -93,6 +93,7 @@ $(BINDING_TARGETS): ./obj_dir/V%.binding.a: ./obj_dir/V%.h $(GEN_BINDINGS)
 		-o ./obj_dir/V$*.binding.o
 	ar rcs $@ ./obj_dir/V$*.binding.o
 
+.PHONY: assemble
 assemble: $(ASM_PROGS)
 
 %: ./6502-code/ROM/%.asm
@@ -100,3 +101,10 @@ assemble: $(ASM_PROGS)
 
 clean:
 	rm -f obj_dir/*
+
+RUNTIME_BINDINGS = ./obj_dir/VerilatedContext.binding.a \
+	./obj_dir/VerilatedVcdC.binding.a \
+	./obj_dir/VerilatorStatic.binding.a
+
+all: assemble $(MODEL_TARGETS) ./obj_dir/libverilated.a \
+	$(RUNTIME_BINDINGS) $(BINDING_TARGETS)
