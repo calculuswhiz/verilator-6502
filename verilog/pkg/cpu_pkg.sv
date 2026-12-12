@@ -1,7 +1,6 @@
-// Data types shared by the datapath and control. Import with `import cpu_pkg::*;`.
+// Data types shared by the datapath and control.
 package cpu_pkg;
 
-	// A 16-bit register or bus, split into its high and low bytes
 	typedef struct packed {
 		logic [7:0] h;
 		logic [7:0] l;
@@ -13,22 +12,15 @@ package cpu_pkg;
 		logic N, V, ONE, B, D, I, Z, C;
 	} p_flags_t;
 
-	// Flags out of the ALU
 	typedef struct packed {
 		logic V, C, N, Z;
 	} alu_flags_t;
 
-	// ALU operations
 	typedef enum logic [3:0] {
-		// Add carry
 		alu_adc = 4'h0,
-		// Exclusive or
 		alu_eor = 4'h1,
-		// Bitwise or
 		alu_ora = 4'h2,
-		// Bitwise and
 		alu_and = 4'h3,
-		// Rotate right
 		alu_ror = 4'h4,
 		// For unofficial ops
 		// AND + LSR

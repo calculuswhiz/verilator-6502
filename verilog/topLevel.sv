@@ -29,7 +29,7 @@ module topLevel
 );
 
 	// #region Internal Signals
-	// Control signals. The ALU's inputs and carry depend on its flags.
+	// The ALU's inputs and carry depend on its flags.
 	/* verilator lint_off UNOPTFLAT */
 	ctl_t signals;
 	/* verilator lint_on UNOPTFLAT */
@@ -39,13 +39,11 @@ module topLevel
 	alu_flags_t alu_flags;
 	/* verilator lint_on UNOPTFLAT */
 
-	// GP-Buses:
 	/* verilator lint_off UNOPTFLAT */
 	logic [7:0] data_bus;
 	word_t memory_bus;
 	/* verilator lint_on UNOPTFLAT */
 
-	// Output data:
 	logic [7:0] X_out, Y_out, A_out;
 	wire [7:0] S_out, ALU_out;
 	wire [7:0] Xbuf_out, Ybuf_out, Smbuf_out, Spagebuf_out, Sdbuf_out, Abuf_out;
@@ -79,7 +77,6 @@ module topLevel
 	assign dbg_D_out = D_out;
 	assign dbg_T_out = T_out;
 
-	// Mulitplexed data:
 	/* verilator lint_off UNOPTFLAT */
 	wire [7:0] Smux_out, Amux_out;
 	logic [7:0] ALU_Amux_out, ALU_Bmux_out;
@@ -93,7 +90,6 @@ module topLevel
 	wire [7:0] IRmux_out;
 	wire [7:0] IRQLmux_out;
 
-	// Test-memory signals:
 	wire [7:0] membuf_out;
 
 	// #endregion Internal Signals
@@ -233,7 +229,6 @@ module topLevel
 
 	assign PCHmux_out = signals.PCHmux_sel == pchSel_data_bus ? data_bus : memory_bus.h;
 
-	// 0xfffe is where the reset vector is
 	PC PC_reg(
 		.clk(clk),
 		.load_pc_h(signals.PCH_ld),
@@ -242,7 +237,6 @@ module topLevel
 		.H_inc(signals.PCH_inc),
 		.H_dec(signals.PCH_dec),
 		.PC_in({PCHmux_out, PCLmux_out}),
-		// Reset (0) if either is 0
 		.reset_n(signals.PC_reset_n & forceReset_n),
 		.PC_out(PC_out)
 	);
@@ -360,7 +354,6 @@ module topLevel
 
 	// #region CTL
 
-	// .* connects the remaining ports to the signals of the same name
 	control CTL(
 		.*,
 		.ctl(signals),

@@ -1,6 +1,6 @@
 package scripts
 
-// From the top: odin run -file ./scripts/generateOpcodeConstants.odin
+// From the top: odin run ./scripts/generateOpcodeConstants.odin -file
 
 import "core:fmt"
 import "core:os"
@@ -19,7 +19,6 @@ main :: proc() {
 			"Cannot get executable dir",
 		)
 
-	// Read cpu_states.cfg
 	config_path :=
 		filepath.join({script_dir, "scripts/cpu_states.cfg"}) or_else panic("Could not join")
 	config_data :=
@@ -33,7 +32,6 @@ main :: proc() {
 	lines := strings.split(config_str, "\n")
 	defer delete(lines)
 
-	// Parse opcodes and handle duplicates
 	parsed := make([dynamic]Opcode)
 	seen_already := make(map[string]int)
 	defer delete(parsed)
@@ -42,12 +40,10 @@ main :: proc() {
 	for line in lines {
 		trimmed := strings.trim(line, " \t\r\n")
 
-		// Skip comments and empty lines
 		if len(trimmed) == 0 || strings.starts_with(trimmed, "#") {
 			continue
 		}
 
-		// Split by whitespace
 		parts := strings.fields(trimmed)
 		if len(parts) < 2 {
 			continue
@@ -68,16 +64,12 @@ main :: proc() {
 		append(&parsed, Opcode{opcode_name, value})
 	}
 
-	// Generate Verilog SystemVerilog header file
 	generate_sverilog(parsed, script_dir)
 
-	// Generate Odin constants file
 	generate_odin(parsed, script_dir)
 
-	// Generate TOML filter file
 	generate_toml(parsed, script_dir)
 
-	// Generate per-opcode addressing mode and access from the opcode table
 	generate_opcode_info(script_dir)
 
 	fmt.println("Opcode constants generated successfully!")
@@ -190,7 +182,6 @@ generate_toml :: proc(parsed: [dynamic]Opcode, script_dir: string) {
 	}
 }
 
-// Instructions that store their operand
 @(private = "file")
 WRITES :: []string{"STA", "STX", "STY", "SAX", "SHA", "SHX", "SHY", "TAS"}
 // Instructions that read, modify and write back their operand (unless it's A)

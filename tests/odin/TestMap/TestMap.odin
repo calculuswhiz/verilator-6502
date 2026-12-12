@@ -8,7 +8,6 @@ TestMap :: struct {
 	romAddress: u16,
 }
 
-// Allocate the memory elsewhere. This just initializes a struct
 initMap :: proc(initialMemory: ^[0x1_0000]u8, romStartAddress: u16) -> TestMap {
 	return TestMap{initialMemory, romStartAddress}
 }
@@ -17,8 +16,6 @@ readMap :: proc(testMap: TestMap, address: u16) -> u8 {
 	return testMap.data[address]
 }
 
-// Write to location of memory map. If it's in a ROM region, it does not
-// overwrite the value
 writeToMap :: proc(testMap: TestMap, address: u16, data: u8) {
 	if address < testMap.romAddress {
 		testMap.data[address] = data

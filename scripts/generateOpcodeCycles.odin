@@ -1,6 +1,6 @@
 package scripts
 
-// From the top: odin run -file ./scripts/generateOpcodeCycles.odin
+// From the top: odin run ./scripts/generateOpcodeCycles.odin -file
 
 import "core:fmt"
 import "core:os"

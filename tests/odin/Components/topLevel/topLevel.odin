@@ -9,7 +9,6 @@ import "core:testing"
 StandardProgramRomAddr :: 0x8000
 
 @(private = "file")
-// Update the memory bus (should be called every cycle)
 updateMemory :: proc(module: VtopLevel, testMap: TestMap.TestMap) {
 	p := ports(module)
 	mem_address := p.mem_address^
@@ -91,7 +90,6 @@ reset :: proc(
 	testing.expect_value(t, p.dbg_X_out^, 0)
 	testing.expect_value(t, p.dbg_Y_out^, 0)
 	testing.expect_value(t, p.dbg_S_out^, 0)
-	// testing.expect_value(t, p.dbg_P_out^, 0)
 	testing.expect_value(t, p.dbg_state_out^, 0xf00)
 
 	p.forceReset_n^ = 0

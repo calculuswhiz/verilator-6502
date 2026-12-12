@@ -1,10 +1,8 @@
-// Simple ALU. Doesn't do a whole lot. Doesn't really have to.
 module ALU
 	import cpu_pkg::*;
 (
 	input [7:0] a,
 	input [7:0] b,
-	// Lets us share logic with add and consolidate a lot of logic
 	input b_invert,
 	input carryIn,
 

@@ -1,5 +1,4 @@
 // Select values for the datapath's muxes and bus drivers, set by control.
-// Import with `import control_pkg::*;`.
 package control_pkg;
 
 	typedef enum logic [2:0] {
@@ -8,9 +7,7 @@ package control_pkg;
 		aluSel_a_Y = 2,
 		aluSel_a_DL = 3,
 		aluSel_a_data_bus = 4,
-		// UO, e.g. AXS
 		aluSel_a_AX = 5,
-		// Currently unused
 		aluSel_a_1 = 6,
 		aluSel_a_TL = 7
 	} alu_mux_src_a_t;
@@ -101,8 +98,6 @@ package control_pkg;
 		db_src_memd
 	} data_bus_source_t;
 
-	// memd source is already covered by the read/write function
-
 	typedef enum {
 		NONE_h, Spagem, PCHm, DHm, THm, IRQH
 	} membus_h_source_t;
@@ -110,11 +105,8 @@ package control_pkg;
 		NONE_l, Sm, ALUm, PCLm, DLm, TLm, IRQL
 	} membus_l_source_t;
 
-	// Every control signal control_signal sets, as one value. Each field is
-	// active high unless named _n. With --trace-structs, the VCD shows each
-	// field under the struct.
+	// Fields are active high unless named _n.
 	typedef struct packed {
-		// Reset (active low)
 		logic DH_rst_n, PC_reset_n;
 
 		// Drive a bus: d is the data bus, m the memory bus
@@ -127,7 +119,6 @@ package control_pkg;
 		logic memd_en;
 		logic IRQH_en, IRQL_en;
 
-		// Load, increment or decrement a register
 		logic X_ld, Y_ld, S_ld, S_inc, S_dec, A_ld;
 		logic PCL_ld, PCH_ld;
 		logic PCL_inc, PCH_inc, PCH_dec;
@@ -137,7 +128,6 @@ package control_pkg;
 		logic TH_inc;
 		logic P_ld, IR_ld;
 
-		// Mux selects
 		s_mux_src_t Smux_sel;
 		a_mux_src_t Amux_sel;
 		x_mux_src_t Xmux_sel;
@@ -152,13 +142,12 @@ package control_pkg;
 		ir_mux_src_t IRmux_sel;
 		irql_mux_src_t IRQLmux_sel;
 
-		// ALU
 		cpu_pkg::aluop_t aluop;
 		logic b_invert;
 		// The ALU's carry in
 		logic C_ctl;
 
-		// Memory: 1 reads, 0 writes
+		// 1 reads, 0 writes
 		logic mem_rW;
 	} ctl_t;
 

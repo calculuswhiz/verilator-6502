@@ -1,4 +1,3 @@
-/** Generates control signals */
 module control_signal
 	import cpu_pkg::*;
 	import control_pkg::*;
@@ -16,16 +15,13 @@ module control_signal
 	input cpu_state_t state,
 
 	output logic [7:0] ctl_irvect,
-	// The P register [7:0] is: NV1B_DIZC (see p_flags_t)
 	output p_flags_t ctl_pvect,
 
-	// The control signals. The ALU's inputs and carry depend on its flags.
+	// The ALU's inputs and carry depend on its flags.
 	/* verilator lint_off UNOPTFLAT */
 	output ctl_t ctl,
 	/* verilator lint_on UNOPTFLAT */
 
-	// Whether the address being indexed crossed a page, and which way. Set by
-	// the states that index; the rest keep the last value (see page_held).
 	output page_invalid_state_t page_invalid_state,
 	output logic [7:0] next_state_path
 );
@@ -34,7 +30,6 @@ module control_signal
 	opcode_t state_opcode;
 	assign state_opcode = opcode_of(state);
 
-	// Each bus's drivers, for the checks at the end
 	let data_bus_enables = {ctl.X_en, ctl.Y_en, ctl.Sd_en, ctl.ALUd_en, ctl.A_en,
 		ctl.PCLd_en, ctl.PCHd_en, ctl.DLd_en, ctl.DHd_en, ctl.TLd_en, ctl.THd_en,
 		ctl.Pd_en, ctl.IR_en, ctl.memd_en};
@@ -53,7 +48,6 @@ module control_signal
 		ctl.memd_en = 1;
 	endfunction
 
-	// Flag setting functions:
 	function void mask_alu_p(alu_flags_t mask);
 		if (mask.N) ctl_pvect.N = alu_flags_in.N;
 		if (mask.V) ctl_pvect.V = alu_flags_in.V;
@@ -62,11 +56,9 @@ module control_signal
 		ctl.P_ld = 1;
 	endfunction
 
-	// If page crossed, fix page D
 	function void fix_page_addressor();
 		unique case (page_invalid_state)
-			page_normal:
-				/* None */;
+			page_normal: ;
 			page_inc:
 				ctl.DH_inc = 1;
 			page_dec:
@@ -84,7 +76,6 @@ module control_signal
 		endcase
 	endfunction
 
-	// If page cross will happen, set invalid buffer
 	function void check_page_invalid_state(bit is_signed);
 		if (is_signed) begin
 			if (~ALUA_sign & alu_flags_in.C)
@@ -102,7 +93,6 @@ module control_signal
 		end
 	endfunction
 
-	/** Fetch PC-addressed location, increment PC.  */
 	function void fetchAddressOpcode();
 		setReadMem();
 		setMemBusSource(PCHm, PCLm);
@@ -156,7 +146,6 @@ module control_signal
 		endcase
 	endfunction
 
-	// A = A op M, for ORA AND EOR ADC SBC
 	function void do_a_op(aluop_t op, alu_flags_t flags);
 		do_alu(op, aluSel_a_A, aluSel_b_data_bus);
 		ctl.A_ld = 1;
@@ -164,7 +153,6 @@ module control_signal
 		mask_alu_p(flags);
 	endfunction
 
-	// _-M (Don't set flags, don't use carry, don't store A)
 	function void do_compare(alu_mux_src_a_t src);
 		do_alu(alu_adc, src, aluSel_b_data_bus);
 		ctl.b_invert = 1;
@@ -183,8 +171,7 @@ module control_signal
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 	endfunction
 
-	// The group-1 read ops, picked by the opcode's op field. The operand is
-	// on the data bus.
+	// The operand is on the data bus
 	function void do_group1(opcode_t opcode);
 		case (group1_op_t'(opcode.op))
 			g1_ora: do_a_op(alu_ora, '{N: 1, V: 0, Z: 1, C: 0});
@@ -196,7 +183,6 @@ module control_signal
 			end
 			g1_lda: do_load('{A: 1, X: 0, Y: 0});
 			g1_cmp: do_compare(aluSel_a_A);
-			// SBC is ADC of the inverted operand
 			g1_sbc: begin
 				do_a_op(alu_adc, '{N: 1, V: 1, Z: 1, C: 1});
 				ctl.C_ctl = P_in.C;
@@ -337,7 +323,6 @@ module control_signal
 		page_held <= page_invalid_state;
 
 	always_comb begin
-		/* Default output assignments */
 		ctl_pvect = P_in;
 		ctl_irvect = 8'h00;
 
@@ -355,10 +340,8 @@ module control_signal
 		// Some stack instructions need to use IR_in.
 		next_state_path = mem_data;
 
-		// Carry the page state across states until an indexing state sets it
 		page_invalid_state = page_held;
 
-		/* State actions: */
 		case (state)
 			fetch: begin
 				fetchAddressOpcode();
@@ -367,7 +350,6 @@ module control_signal
 			boot_1: begin
 				ctl.P_ld = 1;
 				ctl.PCL_inc = 1;
-				// PC is hardcoded at top level to reset vector address on reset
 				setReadMem();
 				setMemBusSource(PCHm, PCLm);
 				ctl.DL_ld = 1;
@@ -379,7 +361,6 @@ module control_signal
 				ctl.PCLmux_sel = pclSel_DL_out;
 				ctl.PCH_ld = 1;
 			end
-			// #region General states
 			ABSOLUTE_1, BRANCH: begin
 				ctl.PCL_inc = 1;
 				setReadMem();
@@ -405,8 +386,7 @@ module control_signal
 				ctl.DLmux_sel = dlSel_ALU_out;
 				ctl.DL_ld = 1;
 				ctl.PCL_inc = 1;
-				// The index is unsigned
-				check_page_invalid_state(0);
+				check_page_invalid_state(.is_signed(0));
 			end
 			ABSOLUTE_Y: begin
 				setReadMem();
@@ -416,8 +396,7 @@ module control_signal
 				ctl.DLmux_sel = dlSel_ALU_out;
 				ctl.DL_ld = 1;
 				ctl.PCL_inc = 1;
-				// The index is unsigned
-				check_page_invalid_state(0);
+				check_page_invalid_state(.is_signed(0));
 			end
 			ABSOLUTE_XYR: begin
 				setReadMem();
@@ -445,14 +424,12 @@ module control_signal
 					do_alu(alu_adc, aluSel_a_DL, aluSel_b_PCL);
 					ctl.PCLmux_sel = pclSel_memory_bus_l;
 					ctl.PCL_ld = 1;
-					// Fix PCH: if a: carry on positive addition, or b: no carry on negative addition.
-					check_page_invalid_state(1);
+					check_page_invalid_state(.is_signed(1));
 				end else begin
 					fetchAddressOpcode();
 					ctl.IR_ld = 1;
 				end
 			end
-			// Fix PC if page crossed.
 			BRANCH_TAKEN: begin
 				ctl.IR_ld = 1;
 				setReadMem();
@@ -502,13 +479,11 @@ module control_signal
 				ctl.TL_ld = 1;
 			end
 			IDY_3: begin
-				// TH=M[D], TL+=Y
 				setReadMem();
 				setMemBusSource(DHm, DLm);
 				do_alu(alu_adc, aluSel_a_Y, aluSel_b_TL);
 				ctl.TH_ld = 1;
-				check_page_invalid_state(0);
-				// If carry is set, that means need to add 1 to TH
+				check_page_invalid_state(.is_signed(0));
 				ctl.TLmux_sel = tlSel_ALU_out;
 				ctl.TL_ld = 1;
 			end
@@ -610,7 +585,6 @@ module control_signal
 			end
 			ZEROPAGE: begin
 				fetchAddressOpcode();
-				// D=00,M[PC]
 				ctl.DHmux_sel = dhSel_zero;
 				ctl.DH_ld = 1;
 				ctl.DL_ld = 1;
@@ -622,7 +596,6 @@ module control_signal
 				ctl.TL_ld = 1;
 			end
 			ZEROPAGE_X: begin
-				// D += X
 				setDataBusSource(db_src_DLd);
 				do_alu(alu_adc, aluSel_a_data_bus, aluSel_b_X);
 				setMemBusSource(NONE_h, ALUm);
@@ -630,7 +603,6 @@ module control_signal
 				ctl.DL_ld = 1;
 			end
 			ZEROPAGE_Y: begin
-				// D += Y
 				setDataBusSource(db_src_DLd);
 				do_alu(alu_adc, aluSel_a_data_bus, aluSel_b_Y);
 				setMemBusSource(NONE_h, ALUm);
@@ -639,7 +611,6 @@ module control_signal
 			end
 			// #region Stack
 			BRK_IMP: begin
-				// PCH=M[$FFFF]
 				setReadMem();
 				ctl.IRQL_en = 1;
 				ctl.IRQLmux_sel = irqlSel_ff;
@@ -649,7 +620,6 @@ module control_signal
 			RTS_IMP:
 				ctl.PCL_inc = 1;
 			PHA_IMP: begin
-				// M[S|$0100] = A, S-=1
 				setWriteMem();
 				setMemBusSource(Spagem, Sm);
 				setDataBusSource(db_src_A);
@@ -657,7 +627,6 @@ module control_signal
 				next_state_path = IR_in;
 			end
 			PHP_IMP: begin
-				// M[S|$0100] = P, S-=1
 				setWriteMem();
 				setMemBusSource(Spagem, Sm);
 				setDataBusSource(db_src_Pd);
@@ -834,7 +803,6 @@ module control_signal
 				setMemBusSource(DHm, DLm);
 				do_alu(alu_and, aluSel_a_A, aluSel_b_data_bus);
 				ctl.Amux_sel = aSel_ALU_out;
-				// Copy in memory NV bits. Not set by ALU
 				ctl_pvect.N = mem_data[7];
 				ctl_pvect.V = mem_data[6];
 				mask_alu_p('{N: 0, V: 0, Z: 1, C: 0});
@@ -868,7 +836,6 @@ module control_signal
 				setMemBusSource(DHm, DLm);
 				do_load('{A: 0, X: 0, Y:1});
 			end
-			/* rmw/zpg-abs */
 			ASL_ZPG, ASL_ZPX, ASL_ABS, ASL_ABX,
 			ROL_ZPG, ROL_ZPX, ROL_ABS, ROL_ABX,
 			LSR_ZPG, LSR_ZPX, LSR_ABS, LSR_ABX,
@@ -904,7 +871,6 @@ module control_signal
 			STY_ZPG, STY_ZPX, STY_ABS: begin
 				setWriteMem();
 				setMemBusSource(DHm, DLm);
-				// STA is in group 1, STX in group 2, STY in group 0
 				case (state_opcode.group)
 					group_1: setDataBusSource(db_src_A);
 					group_2: setDataBusSource(db_src_X);
@@ -922,7 +888,6 @@ module control_signal
 			// #region UO read-modify-write, modify step
 			SLO_XID, RLA_XID, SRE_XID, RRA_XID, DCP_XID, ISC_XID,
 			SLO_IDY, RLA_IDY, SRE_IDY, RRA_IDY, DCP_IDY, ISC_IDY: begin
-				// Write the unchanged value back while modifying
 				setWriteMem();
 				setMemBusSource(THm, TLm);
 				setDataBusSource(db_src_DLd);

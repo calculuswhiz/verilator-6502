@@ -1,4 +1,3 @@
-// Program counter, which is a lot like the CountReg, except for its reset
 module PC
 	import cpu_pkg::*;
 (
@@ -7,9 +6,7 @@ module PC
 	input load_pc_h,
 	input load_pc_l,
 
-	// These both override the load signals
 	input L_inc,
-	// If invalid: (Note that inc overrides dec)
 	input H_inc,
 	input H_dec,
 

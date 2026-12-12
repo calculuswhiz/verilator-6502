@@ -31,7 +31,6 @@ test_CountReg :: proc(t: ^testing.T) {
 	eval(reg)
 	testing.expect_value(t, p.reg_out^, 0)
 
-	// Load L
 	p.load_l^ = 1
 	p.reg_in^ = 0x34
 	cycle_clock(reg)
@@ -39,7 +38,6 @@ test_CountReg :: proc(t: ^testing.T) {
 	p.load_l^ = 0
 	p.reg_in^ = 0
 
-	// Load H
 	p.load_h^ = 1
 	p.reg_in^ = 0x1200
 	cycle_clock(reg)
@@ -47,34 +45,29 @@ test_CountReg :: proc(t: ^testing.T) {
 	testing.expect_value(t, p.reg_out^, 0x1234)
 	p.load_h^ = 0
 
-	// Increment L
 	p.L_inc^ = 1
 	cycle_clock(reg)
 
 	testing.expect_value(t, p.reg_out^, 0x1235)
 	p.L_inc^ = 0
 
-	// Increment H
 	p.H_inc^ = 1
 	cycle_clock(reg)
 
 	testing.expect_value(t, p.reg_out^, 0x1335)
 	p.H_inc^ = 0
 
-	// Decrement H
 	p.H_dec^ = 1
 	cycle_clock(reg)
 
 	testing.expect_value(t, p.reg_out^, 0x1235)
 	p.H_dec^ = 0
 
-	// Reset H
 	p.H_rst_n^ = 0
 	cycle_clock(reg)
 
 	testing.expect_value(t, p.reg_out^, 0x0035)
 
-	// Load L with reset
 	p.H_rst_n^ = 0
 	p.load_l^ = 1
 	p.reg_in^ = 0x78

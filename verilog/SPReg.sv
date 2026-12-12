@@ -1,7 +1,3 @@
-/*
-	S, Stack pointer
-*/
-
 module SPReg (
 	input clk,
 

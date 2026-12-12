@@ -244,7 +244,6 @@ module control_state
 			IDY_PAGE: next_state <= IDY_R;
 			IDY_R: next_state <= ir_opcode;
 
-			// Stack and interrupt sequences
 			BRK_IMP_1: next_state <= BRK_IMP_2;
 			BRK_IMP_2: next_state <= BRK_IMP_3;
 			BRK_IMP_3: next_state <= BRK_IMP_4;
