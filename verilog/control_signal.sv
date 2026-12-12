@@ -79,6 +79,12 @@ module control_signal
 	opcode_t state_opcode;
 	assign state_opcode = opcode_of(state);
 
+	// Each bus's drivers, for the checks at the end
+	let data_bus_enables = {X_en, Y_en, Sd_en, ALUd_en, A_en, PCLd_en, PCHd_en,
+		DLd_en, DHd_en, TLd_en, THd_en, Pd_en, IR_en, memd_en};
+	let membus_h_enables = {Spagem_en, PCHm_en, DHm_en, THm_en, IRQH_en};
+	let membus_l_enables = {Sm_en, ALUm_en, PCLm_en, DLm_en, TLm_en, IRQL_en};
+
 	function void setWriteMem();
 		mem_rW = 0;
 		memd_en = 0;
@@ -1090,26 +1096,15 @@ module control_signal
 			default: $warning("Not implemented. %s", state);
 		endcase
 
-		data_enable_check: begin
-			let num_data_enabled = X_en + Y_en + Sd_en + ALUd_en + A_en + PCLd_en + PCHd_en + DLd_en + DHd_en + TLd_en + THd_en + Pd_en + IR_en + memd_en;
-			let vector_data_enabled = {X_en, Y_en, Sd_en, ALUd_en, A_en, PCLd_en, PCHd_en, DLd_en, DHd_en, TLd_en, THd_en, Pd_en, IR_en, memd_en};
-			assert (num_data_enabled <= 1)
-			else $warning("Conflicting data enable signals %b, %s", vector_data_enabled, state);
-		end
+		// The buses OR their drivers together, so at most one may be enabled.
+		data_enable_check: assert ($onehot0(data_bus_enables))
+		else $error("Conflicting data bus enables %b, %s", data_bus_enables, state);
 
-		membus_h_enable: begin
-			let num_membus_h_enable = Spagem_en + PCHm_en + DHm_en + THm_en + IRQH_en;
-			let vector_membus_h_enable = {Spagem_en, PCHm_en, DHm_en, THm_en, IRQH_en};
-			assert (num_membus_h_enable <= 1)
-			else $warning("Conflicting mem bus (high) signals %b, %s", vector_membus_h_enable, state);
-		end
+		membus_h_enable: assert ($onehot0(membus_h_enables))
+		else $error("Conflicting mem bus (high) enables %b, %s", membus_h_enables, state);
 
-		membus_l_enable: begin
-			let num_membus_l_enable = Sm_en + ALUm_en + PCLm_en + DLm_en + TLm_en + IRQL_en;
-			let vector_membus_l_enable = {Sm_en, ALUm_en, PCLm_en, DLm_en, TLm_en, IRQL_en};
-			assert (num_membus_l_enable <= 1)
-			else $warning("Conflicting mem bus (low) signals %b, %s", vector_membus_l_enable, state);
-		end
+		membus_l_enable: assert ($onehot0(membus_l_enables))
+		else $error("Conflicting mem bus (low) enables %b, %s", membus_l_enables, state);
 	end
 
 endmodule
