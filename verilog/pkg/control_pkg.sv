@@ -110,4 +110,56 @@ package control_pkg;
 		NONE_l, Sm, ALUm, PCLm, DLm, TLm, IRQL
 	} membus_l_source_t;
 
+	// Every control signal control_signal sets, as one value. Each field is
+	// active high unless named _n. With --trace-structs, the VCD shows each
+	// field under the struct.
+	typedef struct packed {
+		// Reset (active low)
+		logic DH_rst_n, PC_reset_n;
+
+		// Drive a bus: d is the data bus, m the memory bus
+		logic X_en, Y_en, Sd_en, Sm_en, Spagem_en, A_en;
+		logic PCLd_en, PCLm_en, PCHd_en, PCHm_en;
+		logic DLd_en, DLm_en, DHd_en, DHm_en;
+		logic TLd_en, TLm_en, THd_en, THm_en;
+		logic Pd_en, IR_en;
+		logic ALUd_en, ALUm_en;
+		logic memd_en;
+		logic IRQH_en, IRQL_en;
+
+		// Load, increment or decrement a register
+		logic X_ld, Y_ld, S_ld, S_inc, S_dec, A_ld;
+		logic PCL_ld, PCH_ld;
+		logic PCL_inc, PCH_inc, PCH_dec;
+		logic DL_ld, DH_ld;
+		logic DL_inc, DH_inc, DH_dec;
+		logic TL_ld, TH_ld;
+		logic TH_inc;
+		logic P_ld, IR_ld;
+
+		// Mux selects
+		s_mux_src Smux_sel;
+		a_mux_src Amux_sel;
+		x_mux_src Xmux_sel;
+		alu_mux_src_a ALU_Amux_sel;
+		alu_mux_src_b ALU_Bmux_sel;
+		pcl_mux_src PCLmux_sel;
+		pch_mux_src PCHmux_sel;
+		dl_mux_src DLmux_sel;
+		dh_mux_src DHmux_sel;
+		tl_mux_src TLmux_sel;
+		p_mux_src Pmux_sel;
+		ir_mux_src IRmux_sel;
+		irql_mux_src IRQLmux_sel;
+
+		// ALU
+		cpu_pkg::aluop_t aluop;
+		logic b_invert;
+		// The ALU's carry in
+		logic C_ctl;
+
+		// Memory: 1 reads, 0 writes
+		logic mem_rW;
+	} ctl_t;
+
 endpackage

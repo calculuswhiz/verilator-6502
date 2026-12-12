@@ -19,55 +19,9 @@ module control
 	output logic [7:0] ctl_irvect,
 	output PFlags ctl_pvect,
 
-	// Control signals:
-	// Reset (neg. edge):
-	output logic DH_rst_n,
-	output logic PC_reset_n,
-	// Enable:
-	output logic X_en, Y_en, Sd_en, Sm_en, Spagem_en, A_en,
-	output logic PCLd_en, PCLm_en, PCHd_en, PCHm_en,
-	output logic DLd_en, DLm_en, DHd_en, DHm_en,
-	output logic TLd_en, TLm_en, THd_en, THm_en,
-	output logic Pd_en, IR_en,
-	output logic ALUd_en, ALUm_en,
-	output logic memd_en,
-	output logic IRQH_en, IRQL_en,
-
-	// Load:
-	output logic X_ld, Y_ld, S_ld, S_inc, S_dec, A_ld,
-	output logic PCL_ld, PCH_ld,
-	output logic PCL_inc, PCH_inc, PCH_dec,
-	output logic DL_ld, DH_ld,
-	output logic DL_inc, DH_inc, DH_dec,
-	output logic TL_ld, TH_ld,
-	output logic TH_inc,
-	output logic P_ld, IR_ld,
-
-	// Selection:
-	output s_mux_src Smux_sel,
-	output a_mux_src Amux_sel,
-	output x_mux_src Xmux_sel,
-	// output SID_sel,
-	output alu_mux_src_a ALU_Amux_sel,
-	output alu_mux_src_b ALU_Bmux_sel,
-	output pcl_mux_src PCLmux_sel,
-	output pch_mux_src PCHmux_sel,
-	output dl_mux_src DLmux_sel,
-	output dh_mux_src DHmux_sel,
-	output tl_mux_src TLmux_sel,
-	output p_mux_src Pmux_sel,
-	output ir_mux_src IRmux_sel,
-	output irql_mux_src IRQLmux_sel,
-
-	// Other ALU signals:
 	/* verilator lint_off UNOPTFLAT */
-	output aluop_t aluop,
-	output logic b_invert,
+	output ctl_t ctl,
 	/* verilator lint_on UNOPTFLAT */
-	// Selectively decide whether to send these flags to the ALU
-	output logic C_ctl,
-
-	output logic mem_rW,
 
 	output cpu_state state_out,
 	output logic sync_out

@@ -27,51 +27,15 @@ module topLevel
 );
 
 	// #region Internal Signals
-	// Enable:
-	wire X_en, Y_en, Sd_en, Sm_en, Spagem_en, A_en;
-	wire PCLd_en, PCLm_en, PCHd_en, PCHm_en;
-	wire DLd_en, DLm_en, DHd_en, DHm_en;
-	wire TLd_en, TLm_en, THd_en, THm_en;
-	wire Pd_en, IR_en;
-	wire ALUd_en, ALUm_en;
-	wire memd_en;
-	wire IRQH_en;
-	wire IRQL_en;
+	// Control signals. The ALU's inputs and carry depend on its flags.
+	/* verilator lint_off UNOPTFLAT */
+	ctl_t signals;
+	/* verilator lint_on UNOPTFLAT */
 
-	// Load:
-	wire X_ld, Y_ld, S_ld, S_inc, S_dec, A_ld;
-	wire PCL_ld, PCH_ld;
-	wire PCL_inc, PCH_inc, PCH_dec;
-	wire DL_ld, DH_ld;
-	wire DL_inc, DH_inc, DH_dec;
-	wire TL_ld, TH_ld;
-	wire TH_inc;
-	wire P_ld, IR_ld;
-
-	// Selection:
-	s_mux_src Smux_sel;
-	a_mux_src Amux_sel;
-	x_mux_src Xmux_sel;
-	// wire SID_sel;
-	alu_mux_src_a ALU_Amux_sel;
-	alu_mux_src_b ALU_Bmux_sel;
-	pcl_mux_src PCLmux_sel;
-	pch_mux_src PCHmux_sel;
-	dl_mux_src DLmux_sel;
-	dh_mux_src DHmux_sel;
-	tl_mux_src TLmux_sel;
-	p_mux_src Pmux_sel;
-	ir_mux_src IRmux_sel;
-	irql_mux_src IRQLmux_sel;
-
-	// Other ALU signals:
-	aluop_t aluop;
-	wire b_invert;
 	// The control block reads these flags while also choosing the ALU's inputs
 	/* verilator lint_off UNOPTFLAT */
 	alu_flags_t alu_flags;
 	/* verilator lint_on UNOPTFLAT */
-	wire C_in;
 
 	// GP-Buses:
 	/* verilator lint_off UNOPTFLAT */
@@ -130,65 +94,62 @@ module topLevel
 	// Test-memory signals:
 	wire [7:0] membuf_out;
 
-	// Reset (neg. edge)
-	wire DH_rst_n;
-	wire PC_reset_n;
-
 	// #endregion Internal Signals
 
 	assign mem_wData = data_bus;
 	assign mem_address = memory_bus;
+	assign mem_rW = signals.mem_rW;
 
 	// See the datapath diagram for more info
 
-	assign membuf_out = (mem_rW & memd_en) ? mem_rData : 8'h00;
+	assign membuf_out = (signals.mem_rW & signals.memd_en) ? mem_rData : 8'h00;
 
 	// #region X
 
 	always_ff @(posedge clk) begin
-		if (X_ld)
-			X_out <= Xmux_sel == xSel_ALU_out ? ALU_out : data_bus;
+		if (signals.X_ld)
+			X_out <= signals.Xmux_sel == xSel_ALU_out ? ALU_out : data_bus;
 	end
 
-	assign Xbuf_out = X_en ? X_out : 8'h00;
+	assign Xbuf_out = signals.X_en ? X_out : 8'h00;
 
 	// #endregion
 
 	// #region Y
 
 	always_ff @(posedge clk) begin
-		if (Y_ld)
+		if (signals.Y_ld)
 			Y_out <= data_bus;
 	end
 
-	assign Ybuf_out = Y_en ? Y_out : 8'h00;
+	assign Ybuf_out = signals.Y_en ? Y_out : 8'h00;
 
 	// #endregion
 
 	// #region S
 
-	assign Smux_out = Smux_sel == sSel_data_bus ? data_bus : memory_bus.l;
+	assign Smux_out = signals.Smux_sel == sSel_data_bus ? data_bus : memory_bus.l;
 
 	SPReg S_reg(
 		.clk(clk),
-		.load(S_ld),
-		.inc(S_inc),
-		.dec(S_dec),
+		.load(signals.S_ld),
+		.inc(signals.S_inc),
+		.dec(signals.S_dec),
 		.in(Smux_out),
 		.out(S_out)
 	);
 
-	assign Sdbuf_out = Sd_en ? S_out : 8'h00;
-	assign Smbuf_out = Sm_en ? S_out : 8'h00;
+	assign Sdbuf_out = signals.Sd_en ? S_out : 8'h00;
+	assign Smbuf_out = signals.Sm_en ? S_out : 8'h00;
 
-	assign Spagebuf_out = Spagem_en ? 8'h01 : 8'h00;
+	assign Spagebuf_out = signals.Spagem_en ? 8'h01 : 8'h00;
 
 	// #endregion
 
 	// #region ALU
 
 	always_comb begin
-		unique case (ALU_Amux_sel)
+		unique case (signals.ALU_Amux_sel)
 			aluSel_a_A: 
 				ALU_Amux_out = A_out;
 			aluSel_a_X: 
@@ -209,7 +170,7 @@ module topLevel
 	end
 
 	always_comb begin
-		unique case (ALU_Bmux_sel)
+		unique case (signals.ALU_Bmux_sel)
 			aluSel_b_A: 
 				ALU_Bmux_out = A_out;
 			aluSel_b_X: 
@@ -232,35 +193,35 @@ module topLevel
 	ALU ALU_6502(
 		.a(ALU_Amux_out),
 		.b(ALU_Bmux_out),
-		.b_invert(b_invert),
-		.carryIn(C_in),
-		.operation(aluop),
+		.b_invert(signals.b_invert),
+		.carryIn(signals.C_ctl),
+		.operation(signals.aluop),
 		.flags(alu_flags),
 		.f(ALU_out[7:0])
 	);
 
-	assign ALUdbuf_out = ALUd_en ? ALU_out : 8'h00;
-	assign ALUmbuf_out = ALUm_en ? ALU_out : 8'h00;
+	assign ALUdbuf_out = signals.ALUd_en ? ALU_out : 8'h00;
+	assign ALUmbuf_out = signals.ALUm_en ? ALU_out : 8'h00;
 
 	// #endregion
 
 	// #region A
 
-	assign Amux_out = Amux_sel == aSel_data_bus ? data_bus : ALU_out;
+	assign Amux_out = signals.Amux_sel == aSel_data_bus ? data_bus : ALU_out;
 
 	always_ff @(posedge clk) begin
-		if (A_ld)
+		if (signals.A_ld)
 			A_out <= Amux_out;
 	end
 
-	assign Abuf_out = A_en ? A_out : 8'h00;
+	assign Abuf_out = signals.A_en ? A_out : 8'h00;
 
 	// #endregion
 
 	// #region PC
 
 	always_comb begin
-		unique case (PCLmux_sel)
+		unique case (signals.PCLmux_sel)
 			pclSel_data_bus: PCLmux_out = data_bus;
 			pclSel_memory_bus_l: PCLmux_out = memory_bus.l;
 			pclSel_DL_out: PCLmux_out = D_out.l;
@@ -268,34 +229,34 @@ module topLevel
 		endcase
 	end
 
-	assign PCHmux_out = PCHmux_sel == pchSel_data_bus ? data_bus : memory_bus.h;
+	assign PCHmux_out = signals.PCHmux_sel == pchSel_data_bus ? data_bus : memory_bus.h;
 
 	// 0xfffe is where the reset vector is
 	PC PC_reg(
 		.clk(clk),
-		.load_pc_h(PCH_ld),
-		.load_pc_l(PCL_ld),
-		.L_inc(PCL_inc),
-		.H_inc(PCH_inc),
-		.H_dec(PCH_dec),
+		.load_pc_h(signals.PCH_ld),
+		.load_pc_l(signals.PCL_ld),
+		.L_inc(signals.PCL_inc),
+		.H_inc(signals.PCH_inc),
+		.H_dec(signals.PCH_dec),
 		.PC_in({PCHmux_out, PCLmux_out}),
 		// Reset (0) if either is 0
-		.reset_n(PC_reset_n & forceReset_n),
+		.reset_n(signals.PC_reset_n & forceReset_n),
 		.PC_out(PC_out)
 	);
 
-	assign PCdbuf_out.l = PCLd_en ? PC_out.l : 8'h00;
-	assign PCmbuf_out.l = PCLm_en ? PC_out.l : 8'h00;
+	assign PCdbuf_out.l = signals.PCLd_en ? PC_out.l : 8'h00;
+	assign PCmbuf_out.l = signals.PCLm_en ? PC_out.l : 8'h00;
 
-	assign PCdbuf_out.h = PCHd_en ? PC_out.h : 8'h00;
-	assign PCmbuf_out.h = PCHm_en ? PC_out.h : 8'h00;
+	assign PCdbuf_out.h = signals.PCHd_en ? PC_out.h : 8'h00;
+	assign PCmbuf_out.h = signals.PCHm_en ? PC_out.h : 8'h00;
 
 	// #endregion
 
 	// #region D (data latch)
 
 	always_comb begin
-		case (DLmux_sel)
+		case (signals.DLmux_sel)
 			dlSel_data_bus: DLmux_out = data_bus;
 			dlSel_memory_bus_l: DLmux_out = memory_bus.l;
 			dlSel_ALU_out: DLmux_out = ALU_out;
@@ -303,32 +264,32 @@ module topLevel
 		endcase
 	end
 
-	assign DHmux_out = DHmux_sel == dhSel_data_bus ? data_bus : 0;
+	assign DHmux_out = signals.DHmux_sel == dhSel_data_bus ? data_bus : 0;
 
 	CountReg D_reg(
 		.clk(clk),
-		.load_h(DH_ld),
-		.load_l(DL_ld),
-		.L_inc(DL_inc),
-		.H_inc(DH_inc),
-		.H_dec(DH_dec),
+		.load_h(signals.DH_ld),
+		.load_l(signals.DL_ld),
+		.L_inc(signals.DL_inc),
+		.H_inc(signals.DH_inc),
+		.H_dec(signals.DH_dec),
 		.reg_in({DHmux_out, DLmux_out}),
-		.H_rst_n(DH_rst_n),
+		.H_rst_n(signals.DH_rst_n),
 		.reg_out(D_out)
 	);
 
-	assign Ddbuf_out.l = DLd_en ? D_out.l : 8'h00;
-	assign Dmbuf_out.l = DLm_en ? D_out.l : 8'h00;
+	assign Ddbuf_out.l = signals.DLd_en ? D_out.l : 8'h00;
+	assign Dmbuf_out.l = signals.DLm_en ? D_out.l : 8'h00;
 
-	assign Ddbuf_out.h = DHd_en ? D_out.h : 8'h00;
-	assign Dmbuf_out.h = DHm_en ? D_out.h : 8'h00;
+	assign Ddbuf_out.h = signals.DHd_en ? D_out.h : 8'h00;
+	assign Dmbuf_out.h = signals.DHm_en ? D_out.h : 8'h00;
 
 	// #endregion
 
 	// #region T (transfers data from memory)
 
 	always_comb begin
-		case (TLmux_sel)
+		case (signals.TLmux_sel)
 			tlSel_data_bus : TLmux_out = data_bus;
 			tlSel_memory_bus_l : TLmux_out = memory_bus.l;
 			tlSel_ALU_out : TLmux_out = ALU_out;
@@ -338,10 +299,10 @@ module topLevel
 
 	CountReg T_reg(
 		.clk(clk),
-		.load_h(TH_ld),
-		.load_l(TL_ld),
+		.load_h(signals.TH_ld),
+		.load_l(signals.TL_ld),
 		.L_inc(1'b0),
-		.H_inc(TH_inc),
+		.H_inc(signals.TH_inc),
 		.H_dec(1'b0),
 		// Data bus is relevant for indirect modes
 		.reg_in({data_bus, TLmux_out}),
@@ -349,11 +310,11 @@ module topLevel
 		.reg_out(T_out)
 	);
 
-	assign Tdbuf_out.l = TLd_en ? T_out.l : 8'h00;
-	assign Tmbuf_out.l = TLm_en ? T_out.l : 8'h00;
+	assign Tdbuf_out.l = signals.TLd_en ? T_out.l : 8'h00;
+	assign Tmbuf_out.l = signals.TLm_en ? T_out.l : 8'h00;
 
-	assign Tdbuf_out.h = THd_en ? T_out.h : 8'h00;
-	assign Tmbuf_out.h = THm_en ? T_out.h : 8'h00;
+	assign Tdbuf_out.h = signals.THd_en ? T_out.h : 8'h00;
+	assign Tmbuf_out.h = signals.THm_en ? T_out.h : 8'h00;
 
 	// #endregion
 
@@ -363,13 +324,13 @@ module topLevel
 	// of P that PHP and BRK push, so P never stores it and its bus driver
 	// sets it. (A hardware IRQ or NMI would push it clear.)
 	always_comb begin
-		Pmux_out = Pmux_sel == pSel_ctl_pvect ? ctl_pvect : data_bus;
+		Pmux_out = signals.Pmux_sel == pSel_ctl_pvect ? ctl_pvect : data_bus;
 		Pmux_out.ONE = 1;
 		Pmux_out.B = 0;
 	end
 
 	always_ff @(posedge clk) begin
-		if (P_ld)
+		if (signals.P_ld)
 			P_out <= Pmux_out;
 	end
 
@@ -378,20 +339,20 @@ module topLevel
 		P_pushed.B = 1;
 	end
 
-	assign Pbuf_out = Pd_en ? P_pushed : 8'h00;
+	assign Pbuf_out = signals.Pd_en ? P_pushed : 8'h00;
 
 	// #endregion
 
 	// #region IR
 
-	assign IRmux_out = IRmux_sel == irSel_data_bus ? data_bus : ctl_irvect;
+	assign IRmux_out = signals.IRmux_sel == irSel_data_bus ? data_bus : ctl_irvect;
 
 	always_ff @(posedge clk) begin
-		if (IR_ld)
+		if (signals.IR_ld)
 			IR_out <= IRmux_out;
 	end
 
-	assign IRbuf_out = IR_en ? IR_out : 8'h00;
+	assign IRbuf_out = signals.IR_en ? IR_out : 8'h00;
 
 	// #endregion
 
@@ -400,12 +361,12 @@ module topLevel
 	// .* connects the remaining ports to the signals of the same name
 	control CTL(
 		.*,
+		.ctl(signals),
 		.P_in(P_out),
 		.IR_in(IR_out),
 		.alu_flags_in(alu_flags),
 		.ALUA_sign(ALU_Amux_out[7]),
 		.mem_data(mem_rData),
-		.C_ctl(C_in),
 		.state_out(dbg_state_out),
 		.sync_out(dbg_sync)
 	);
@@ -414,10 +375,10 @@ module topLevel
 
 	// #region Interrupts
 
-	assign IRQbuf_out.h = IRQH_en ? 8'hff : 8'h00;
+	assign IRQbuf_out.h = signals.IRQH_en ? 8'hff : 8'h00;
 
-	assign IRQLmux_out = IRQLmux_sel == irqlSel_fe ? 8'hfe : 8'hff;
-	assign IRQbuf_out.l = IRQL_en ? IRQLmux_out : 8'h00;
+	assign IRQLmux_out = signals.IRQLmux_sel == irqlSel_fe ? 8'hfe : 8'hff;
+	assign IRQbuf_out.l = signals.IRQL_en ? IRQLmux_out : 8'h00;
 
 	// #endregion
 

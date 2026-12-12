@@ -40,13 +40,15 @@ MODULES = ALU CountReg PC SPReg topLevel
 # Shared types live in SystemVerilog packages. Verilator must read a package
 # before anything that imports it, so they go first on every command line,
 # and --top-module keeps the output named after the module, not the first file.
-PACKAGES = $(sort $(wildcard ./verilog/pkg/*.sv))
+# cpu_pkg goes first because control_pkg uses its types.
+PACKAGES = ./verilog/pkg/cpu_pkg.sv \
+	$(filter-out ./verilog/pkg/cpu_pkg.sv,$(sort $(wildcard ./verilog/pkg/*.sv)))
 MODEL_TARGETS = $(MODULES:%=./obj_dir/lib%.a)
 JOBS ?= $(shell sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)
 
 .PHONY: $(MODEL_TARGETS)
 $(MODEL_TARGETS): ./obj_dir/lib%.a:
-	verilator --cc -Wall --trace --top-module $* -I"./verilog" \
+	verilator --cc -Wall --trace --trace-structs --top-module $* -I"./verilog" \
 		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
 		$(PACKAGES) ./verilog/$*.sv $(VERILATOR_FLAGS)
 	make -C obj_dir -f V$*.mk libV$*.a -j$(JOBS)
