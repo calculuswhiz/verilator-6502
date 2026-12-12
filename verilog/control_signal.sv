@@ -30,6 +30,22 @@ module control_signal
 	opcode_t state_opcode;
 	assign state_opcode = opcode_of(state);
 
+	// What the current state asks for. The states only set these, and the work
+	// is done once, after `case (state)`. Verilator copies whatever a state
+	// calls into every branch that reaches it, so calling the bigger helpers
+	// from the states makes the generated C++ several times larger.
+	data_bus_source_t data_bus_source;
+	membus_h_source_t membus_h_source;
+	membus_l_source_t membus_l_source;
+	// Clear the page state, or fix the page if the mode is indexed
+	logic fix_page;
+	logic run_group1;
+	opcode_t group1_opcode;
+	logic run_group2;
+	// The operand is in DL, not TL
+	logic group2_in_DL;
+	logic unhandled_state;
+
 	let data_bus_enables = {ctl.X_en, ctl.Y_en, ctl.Sd_en, ctl.ALUd_en, ctl.A_en,
 		ctl.PCLd_en, ctl.PCHd_en, ctl.DLd_en, ctl.DHd_en, ctl.TLd_en, ctl.THd_en,
 		ctl.Pd_en, ctl.IR_en, ctl.memd_en};
@@ -106,44 +122,14 @@ module control_signal
 	endfunction
 
 	function void setDataBusSource(data_bus_source_t source);
-		unique case (source)
-			db_src_X: ctl.X_en = 1;
-			db_src_Y: ctl.Y_en = 1;
-			db_src_Sd: ctl.Sd_en = 1;
-			db_src_ALUd: ctl.ALUd_en = 1;
-			db_src_A: ctl.A_en = 1;
-			db_src_PCLd: ctl.PCLd_en = 1;
-			db_src_PCHd: ctl.PCHd_en = 1;
-			db_src_DLd: ctl.DLd_en = 1;
-			db_src_DHd: ctl.DHd_en = 1;
-			db_src_TLd: ctl.TLd_en = 1;
-			db_src_THd: ctl.THd_en = 1;
-			db_src_Pd: ctl.Pd_en = 1;
-			db_src_memd: ctl.memd_en = 1;
-		endcase
+		data_bus_source = source;
 	endfunction
 
 	function void setMemBusSource(
 		membus_h_source_t source_h,
 		membus_l_source_t source_l);
-		unique case (source_h)
-			NONE_h: ;
-			Spagem: ctl.Spagem_en = 1;
-			PCHm: ctl.PCHm_en = 1;
-			DHm: ctl.DHm_en = 1;
-			THm: ctl.THm_en = 1;
-			IRQH: ctl.IRQH_en = 1;
-		endcase
-
-		unique case (source_l)
-			NONE_l: ;
-			Sm: ctl.Sm_en = 1;
-			ALUm: ctl.ALUm_en = 1;
-			PCLm: ctl.PCLm_en = 1;
-			DLm: ctl.DLm_en = 1;
-			TLm: ctl.TLm_en = 1;
-			IRQL: ctl.IRQL_en = 1;
-		endcase
+		membus_h_source = source_h;
+		membus_l_source = source_l;
 	endfunction
 
 	function void do_a_op(aluop_t op, alu_flags_t flags);
@@ -302,8 +288,10 @@ module control_signal
 	function void do_uo_rmw_combine();
 		if (group1_op_t'(IR_in.op) inside {g1_sta, g1_lda})
 			$error("Not an unofficial read-modify-write op %x", IR_in);
-		else
-			do_group1(IR_in);
+		else begin
+			run_group1 = 1;
+			group1_opcode = IR_in;
+		end
 	endfunction
 
 	// M = A AND X
@@ -341,6 +329,16 @@ module control_signal
 		next_state_path = mem_data;
 
 		page_invalid_state = page_held;
+
+		data_bus_source = NONE_d;
+		membus_h_source = NONE_h;
+		membus_l_source = NONE_l;
+		fix_page = 0;
+		run_group1 = 0;
+		group1_opcode = state_opcode;
+		run_group2 = 0;
+		group2_in_DL = 0;
+		unhandled_state = 0;
 
 		case (state)
 			fetch: begin
@@ -658,7 +656,7 @@ module control_signal
 			ORA_IMM, AND_IMM, EOR_IMM, ADC_IMM,
 			LDA_IMM, CMP_IMM, SBC_IMM, SBC_IMM_U: begin
 				fetchAddressOpcode();
-				do_group1(state_opcode);
+				run_group1 = 1;
 			end
 			CPX_IMM: begin
 				fetchAddressOpcode();
@@ -793,10 +791,10 @@ module control_signal
 			LDA_ZPG, LDA_ZPX, LDA_ABS, LDA_ABX, LDA_ABY,
 			CMP_ZPG, CMP_ZPX, CMP_ABS, CMP_ABX, CMP_ABY,
 			SBC_ZPG, SBC_ZPX, SBC_ABS, SBC_ABX, SBC_ABY: begin
-				fix_page_if_indexed();
+				fix_page = 1;
 				setReadMem();
 				setMemBusSource(DHm, DLm);
-				do_group1(state_opcode);
+				run_group1 = 1;
 			end
 			BIT_ZPG, BIT_ABS: begin
 				setReadMem();
@@ -818,20 +816,20 @@ module control_signal
 			NOP_ZPGa, NOP_ZPGb, NOP_ZPGc,
 			NOP_ZPXa, NOP_ZPXb, NOP_ZPXc, NOP_ZPXd, NOP_ZPXe, NOP_ZPXf,
 			NOP_ABS: begin
-				fix_page_if_indexed();
+				fix_page = 1;
 				setReadMem();
 				setMemBusSource(DHm, DLm);
 			end
 			LDX_ABY,
 			LDX_ZPG, LDX_ZPY, LDX_ABS: begin
-				fix_page_if_indexed();
+				fix_page = 1;
 				setReadMem();
 				setMemBusSource(DHm, DLm);
 				do_load('{A: 0, X: 1, Y:0});
 			end
 			LDY_ABX,
 			LDY_ZPG, LDY_ZPX, LDY_ABS: begin
-				fix_page_if_indexed();
+				fix_page = 1;
 				setReadMem();
 				setMemBusSource(DHm, DLm);
 				do_load('{A: 0, X: 0, Y:1});
@@ -854,12 +852,12 @@ module control_signal
 				setWriteMem();
 				setMemBusSource(DHm, DLm);
 				setDataBusSource(db_src_TLd);
-				do_group2_modify(0);
+				run_group2 = 1;
 			end
 			// UO
 			LAX_ABY,
 			LAX_ZPG, LAX_ZPY, LAX_ABS: begin
-				fix_page_if_indexed();
+				fix_page = 1;
 				setReadMem();
 				setMemBusSource(DHm, DLm);
 				do_load('{A: 1, X: 1, Y: 0});
@@ -891,7 +889,8 @@ module control_signal
 				setWriteMem();
 				setMemBusSource(THm, TLm);
 				setDataBusSource(db_src_DLd);
-				do_group2_modify(1);
+				run_group2 = 1;
+				group2_in_DL = 1;
 			end
 			// #endregion
 			// #region XID
@@ -901,7 +900,7 @@ module control_signal
 				page_invalid_state = page_normal;
 				setReadMem();
 				setMemBusSource(THm, TLm);
-				do_group1(state_opcode);
+				run_group1 = 1;
 			end
 			STA_XID: begin
 				page_invalid_state = page_normal;
@@ -932,7 +931,7 @@ module control_signal
 				else begin
 					setReadMem();
 					setMemBusSource(THm, TLm);
-					do_group1(state_opcode);
+					run_group1 = 1;
 				end
 			end
 			STA_IDY: begin
@@ -966,7 +965,48 @@ module control_signal
 				ctl.PCL_ld = 1;
 			end
 			// #endregion JMP
-			default: $warning("Not implemented. %s", state);
+			default: unhandled_state = 1;
+		endcase
+
+		if (unhandled_state) $warning("Not implemented. %s", state);
+		if (fix_page) fix_page_if_indexed();
+		if (run_group1) do_group1(group1_opcode);
+		if (run_group2) do_group2_modify(group2_in_DL);
+
+		unique case (data_bus_source)
+			NONE_d: ;
+			db_src_X: ctl.X_en = 1;
+			db_src_Y: ctl.Y_en = 1;
+			db_src_Sd: ctl.Sd_en = 1;
+			db_src_ALUd: ctl.ALUd_en = 1;
+			db_src_A: ctl.A_en = 1;
+			db_src_PCLd: ctl.PCLd_en = 1;
+			db_src_PCHd: ctl.PCHd_en = 1;
+			db_src_DLd: ctl.DLd_en = 1;
+			db_src_DHd: ctl.DHd_en = 1;
+			db_src_TLd: ctl.TLd_en = 1;
+			db_src_THd: ctl.THd_en = 1;
+			db_src_Pd: ctl.Pd_en = 1;
+			db_src_memd: ctl.memd_en = 1;
+		endcase
+
+		unique case (membus_h_source)
+			NONE_h: ;
+			Spagem: ctl.Spagem_en = 1;
+			PCHm: ctl.PCHm_en = 1;
+			DHm: ctl.DHm_en = 1;
+			THm: ctl.THm_en = 1;
+			IRQH: ctl.IRQH_en = 1;
+		endcase
+
+		unique case (membus_l_source)
+			NONE_l: ;
+			Sm: ctl.Sm_en = 1;
+			ALUm: ctl.ALUm_en = 1;
+			PCLm: ctl.PCLm_en = 1;
+			DLm: ctl.DLm_en = 1;
+			TLm: ctl.TLm_en = 1;
+			IRQL: ctl.IRQL_en = 1;
 		endcase
 
 		// The buses OR their drivers together, so at most one may be enabled.
