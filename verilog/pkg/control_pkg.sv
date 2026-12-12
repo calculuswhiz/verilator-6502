@@ -83,6 +83,7 @@ package control_pkg;
 	} irql_mux_src_t;
 
 	typedef enum {
+		NONE_d,
 		db_src_X,
 		db_src_Y,
 		db_src_Sd,
