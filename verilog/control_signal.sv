@@ -7,17 +7,17 @@ module control_signal
 (
 	input clk,
 
-	input PFlags P_in,
+	input p_flags_t P_in,
 	input opcode_t IR_in,
 	input alu_flags_t alu_flags_in,
 	input ALUA_sign,
 	input [7:0] mem_data,
 
-	input cpu_state state,
+	input cpu_state_t state,
 
 	output logic [7:0] ctl_irvect,
-	// The P register [7:0] is: NV1B_DIZC (see PFlags)
-	output PFlags ctl_pvect,
+	// The P register [7:0] is: NV1B_DIZC (see p_flags_t)
+	output p_flags_t ctl_pvect,
 
 	// The control signals. The ALU's inputs and carry depend on its flags.
 	/* verilator lint_off UNOPTFLAT */
@@ -109,7 +109,7 @@ module control_signal
 		ctl.PCL_inc = 1;
 	endfunction
 
-	function void do_alu(aluop_t op, alu_mux_src_a a_src, alu_mux_src_b b_src);
+	function void do_alu(aluop_t op, alu_mux_src_a_t a_src, alu_mux_src_b_t b_src);
 		ctl.aluop = op;
 		ctl.ALU_Amux_sel = a_src;
 		ctl.ALU_Bmux_sel = b_src;
@@ -165,7 +165,7 @@ module control_signal
 	endfunction
 
 	// _-M (Don't set flags, don't use carry, don't store A)
-	function void do_compare(alu_mux_src_a src);
+	function void do_compare(alu_mux_src_a_t src);
 		do_alu(alu_adc, src, aluSel_b_data_bus);
 		ctl.b_invert = 1;
 		// Since we're subtracting.

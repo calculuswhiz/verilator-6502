@@ -17,16 +17,16 @@ module control
 	input [7:0] mem_data,
 
 	output logic [7:0] ctl_irvect,
-	output PFlags ctl_pvect,
+	output p_flags_t ctl_pvect,
 
 	/* verilator lint_off UNOPTFLAT */
 	output ctl_t ctl,
 	/* verilator lint_on UNOPTFLAT */
 
-	output cpu_state state_out,
+	output cpu_state_t state_out,
 	output logic sync_out
 );
-	cpu_state state;
+	cpu_state_t state;
 
 	page_invalid_state_t page_invalid_state;
 

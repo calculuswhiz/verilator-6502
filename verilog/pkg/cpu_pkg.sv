@@ -11,7 +11,7 @@ package cpu_pkg;
 	// it is only set in the copy PHP and BRK push.
 	typedef struct packed {
 		logic N, V, ONE, B, D, I, Z, C;
-	} PFlags;
+	} p_flags_t;
 
 	// Flags out of the ALU
 	typedef struct packed {
@@ -81,7 +81,7 @@ package cpu_pkg;
 	// taken when that flag equals y.
 	/* verilator lint_off UNUSEDSIGNAL */
 	// Reads only the op field and four of the flags
-	function automatic logic is_branch_taken(opcode_t opcode, PFlags p);
+	function automatic logic is_branch_taken(opcode_t opcode, p_flags_t p);
 	/* verilator lint_on UNUSEDSIGNAL */
 		logic flag;
 		unique case (opcode.op[2:1])

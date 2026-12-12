@@ -13,7 +13,7 @@ package control_pkg;
 		// Currently unused
 		aluSel_a_1 = 6,
 		aluSel_a_TL = 7
-	} alu_mux_src_a;
+	} alu_mux_src_a_t;
 
 	typedef enum logic [2:0] {
 		aluSel_b_A = 0,
@@ -24,66 +24,66 @@ package control_pkg;
 		aluSel_b_PCL = 5,
 		aluSel_b_1 = 6,
 		aluSel_b_TL = 7
-	} alu_mux_src_b;
+	} alu_mux_src_b_t;
 
 	typedef enum logic [1:0] {
 		pclSel_data_bus = 0,
 		pclSel_memory_bus_l = 1,
 		pclSel_DL_out = 2,
 		pclSel_TL_out = 3
-	} pcl_mux_src;
+	} pcl_mux_src_t;
 
 	typedef enum logic [1:0] {
 		dlSel_data_bus = 0,
 		dlSel_memory_bus_l = 1,
 		dlSel_ALU_out = 2
-	} dl_mux_src;
+	} dl_mux_src_t;
 
 	typedef enum logic [1:0] {
 		tlSel_data_bus = 0,
 		tlSel_memory_bus_l = 1,
 		tlSel_ALU_out = 2
-	} tl_mux_src;
+	} tl_mux_src_t;
 
 	typedef enum logic { 
 		sSel_data_bus = 0, 
 		sSel_memory_bus_l = 1 
-	} s_mux_src;
+	} s_mux_src_t;
 
 	typedef enum logic { 
 		aSel_data_bus = 0, 
 		aSel_ALU_out = 1 
-	} a_mux_src;
+	} a_mux_src_t;
 
 	typedef enum logic { 
 		xSel_data_bus = 0, 
 		xSel_ALU_out = 1 
-	} x_mux_src;
+	} x_mux_src_t;
 
 	typedef enum logic { 
 		pchSel_data_bus = 0, 
 		pchSel_memory_bus_h = 1 
-	} pch_mux_src;
+	} pch_mux_src_t;
 
 	typedef enum logic { 
 		dhSel_data_bus = 0, 
 		dhSel_zero = 1 
-	} dh_mux_src;
+	} dh_mux_src_t;
 
 	typedef enum logic { 
 		pSel_ctl_pvect = 0, 
 		pSel_data_bus = 1 
-	} p_mux_src;
+	} p_mux_src_t;
 
 	typedef enum logic { 
 		irSel_data_bus = 0, 
 		irSel_ctl_irvect = 1 
-	} ir_mux_src;
+	} ir_mux_src_t;
 
 	typedef enum logic { 
 		irqlSel_fe = 0, 
 		irqlSel_ff = 1 
-	} irql_mux_src;
+	} irql_mux_src_t;
 
 	typedef enum {
 		db_src_X,
@@ -138,19 +138,19 @@ package control_pkg;
 		logic P_ld, IR_ld;
 
 		// Mux selects
-		s_mux_src Smux_sel;
-		a_mux_src Amux_sel;
-		x_mux_src Xmux_sel;
-		alu_mux_src_a ALU_Amux_sel;
-		alu_mux_src_b ALU_Bmux_sel;
-		pcl_mux_src PCLmux_sel;
-		pch_mux_src PCHmux_sel;
-		dl_mux_src DLmux_sel;
-		dh_mux_src DHmux_sel;
-		tl_mux_src TLmux_sel;
-		p_mux_src Pmux_sel;
-		ir_mux_src IRmux_sel;
-		irql_mux_src IRQLmux_sel;
+		s_mux_src_t Smux_sel;
+		a_mux_src_t Amux_sel;
+		x_mux_src_t Xmux_sel;
+		alu_mux_src_a_t ALU_Amux_sel;
+		alu_mux_src_b_t ALU_Bmux_sel;
+		pcl_mux_src_t PCLmux_sel;
+		pch_mux_src_t PCHmux_sel;
+		dl_mux_src_t DLmux_sel;
+		dh_mux_src_t DHmux_sel;
+		tl_mux_src_t TLmux_sel;
+		p_mux_src_t Pmux_sel;
+		ir_mux_src_t IRmux_sel;
+		irql_mux_src_t IRQLmux_sel;
 
 		// ALU
 		cpu_pkg::aluop_t aluop;

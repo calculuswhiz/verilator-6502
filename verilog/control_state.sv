@@ -8,7 +8,7 @@ module control_state
 	input opcode_t IR_in,
 	/* verilator lint_off UNUSEDSIGNAL */
 	// Not all bits used by CPU in 6502
-	input PFlags P_in,
+	input p_flags_t P_in,
 	/* verilator lint_on UNUSEDSIGNAL */
 	input page_invalid_state_t page_invalid_state,
 
@@ -17,13 +17,13 @@ module control_state
 
 	// Power-on state is boot_1, before any reset
 	/* verilator lint_off PROCASSINIT */
-	output cpu_state state = boot_1,
+	output cpu_state_t state = boot_1,
 	/* verilator lint_on PROCASSINIT */
 	// High during opcode-fetch cycles (like the 6502's SYNC pin). Debug only.
 	output logic sync
 );
 
-	cpu_state next_state;
+	cpu_state_t next_state;
 
 	// Only meaningful in branch states
 	wire branch_taken = is_branch_taken(IR_in, P_in);
@@ -47,17 +47,17 @@ module control_state
 
 	// Leaves an addressing state for the opcode itself, or for the extra read
 	// cycle a read-modify-write needs first.
-	function automatic cpu_state to_opcode_unless_rmw(cpu_state rmw_state);
+	function automatic cpu_state_t to_opcode_unless_rmw(cpu_state_t rmw_state);
 		return ir.access == access_rmw ? rmw_state : opcode_state(IR_in);
 	endfunction
 
-	function automatic cpu_state unexpected(string where);
+	function automatic cpu_state_t unexpected(string where);
 		$display("Unrecognized IR code %s %x", where, IR_in);
 		return ERROR;
 	endfunction
 
 	// Where an opcode goes after its own state: usually the next fetch
-	function automatic cpu_state after_opcode();
+	function automatic cpu_state_t after_opcode();
 		case (current.mode)
 			mode_none: begin
 				$display("State Error Encountered. %d", state.name());
@@ -90,7 +90,7 @@ module control_state
 	endfunction
 
 	// The first state of a freshly fetched opcode
-	function automatic cpu_state decode();
+	function automatic cpu_state_t decode();
 		let opcode = opcode_state(next_state_path);
 		case (opcode)
 			JSR_ABS: return JSR_ABS_1;

@@ -20,11 +20,11 @@ module topLevel
 	output [7:0] dbg_X_out,
 	output [7:0] dbg_Y_out,
 	output [7:0] dbg_S_out,
-	output PFlags dbg_P_out,
+	output p_flags_t dbg_P_out,
 	output logic [15:0] dbg_D_out,
 	output logic [15:0] dbg_T_out,
 	output logic [15:0] dbg_PC_out,
-	output cpu_state dbg_state_out,
+	output cpu_state_t dbg_state_out,
 	output dbg_sync
 );
 
@@ -59,10 +59,10 @@ module topLevel
 	wire word_t T_out;
 	wire word_t Tmbuf_out;
 	wire word_t Tdbuf_out;
-	wire PFlags ctl_pvect;
-	PFlags P_out;
+	wire p_flags_t ctl_pvect;
+	p_flags_t P_out;
 	// P as PHP and BRK push it
-	PFlags P_pushed;
+	p_flags_t P_pushed;
 	wire [7:0] Pbuf_out;
 	wire [7:0] ctl_irvect;
 	logic [7:0] IR_out;
@@ -89,7 +89,7 @@ module topLevel
 	logic [7:0] DLmux_out;
 	wire [7:0] DHmux_out;
 	logic [7:0] TLmux_out;
-	PFlags Pmux_out;
+	p_flags_t Pmux_out;
 	wire [7:0] IRmux_out;
 	wire [7:0] IRQLmux_out;
 
