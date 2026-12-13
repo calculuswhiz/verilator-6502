@@ -51,6 +51,9 @@ asm_compare :: proc(t: ^testing.T) {run_asm_test(t, "compare")}
 asm_indexed :: proc(t: ^testing.T) {run_asm_test(t, "indexed")}
 
 @(test)
+asm_page_cross :: proc(t: ^testing.T) {run_asm_test(t, "page_cross")}
+
+@(test)
 asm_bit_decimal :: proc(t: ^testing.T) {run_asm_test(t, "bit_decimal")}
 
 @(test)

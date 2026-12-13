@@ -970,7 +970,9 @@ module control_signal
 
 		if (unhandled_state) $warning("Not implemented. %s", state);
 		if (fix_page) fix_page_if_indexed();
-		if (run_group1) do_group1(group1_opcode);
+		// DH_inc means the index crossed a page, so this read is from the wrong
+		// address. Skip the op: the fixup state reads again and runs it.
+		if (run_group1 & ~ctl.DH_inc) do_group1(group1_opcode);
 		if (run_group2) do_group2_modify(group2_in_DL);
 
 		unique case (data_bus_source)
