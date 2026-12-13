@@ -10,6 +10,13 @@ VERILATOR_FLAGS += -CFLAGS $(CFLAGS)
 # IMPORTANT: If on mac, make sure you are using llvm's clang.
 CXX := clang++
 
+# Where this machine's Verilator keeps its headers
+VERILATOR_INCLUDE := $(shell verilator --getenv VERILATOR_ROOT)/include
+
+# Git doesn't track empty folders, so a fresh clone has neither. obj_dir is for
+# everything built here, and the tests write their waveforms to vcd_out.
+$(shell mkdir -p ./obj_dir ./vcd_out)
+
 # Steps that don't depend on each other run at the same time, up to JOBS at
 # once. Use `make JOBS=1` to run them one by one, with their output in order.
 JOBS ?= $(shell sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 4)
@@ -40,7 +47,7 @@ MODEL_TARGETS = $(MODULES:%=./obj_dir/lib%.a)
 verilate: $(VERILATE_TARGETS)
 $(VERILATE_TARGETS): verilate-%:
 	verilator --cc -Wall --trace --trace-structs --top-module $* -I"./verilog" \
-		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
+		-I$(VERILATOR_INCLUDE) \
 		$(PACKAGES) ./verilog/$*.sv $(VERILATOR_FLAGS)
 
 # Models are compiled at the same time in one folder, and Verilator's makefiles
@@ -60,19 +67,19 @@ $(MODEL_TARGETS): ./obj_dir/lib%.a: verilate-%
 
 ./obj_dir/VerilatedContext.binding.a: ./tests/bindings/VerilatedContext.binding.cpp
 	clang++ -fPIC -c ./tests/bindings/VerilatedContext.binding.cpp \
-		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
+		-I$(VERILATOR_INCLUDE) \
 		-I./obj_dir \
 		-o ./obj_dir/VerilatedContext.binding.o
 	ar rcs ./obj_dir/VerilatedContext.binding.a ./obj_dir/VerilatedContext.binding.o
 ./obj_dir/VerilatedVcdC.binding.a: ./tests/bindings/VerilatedVcdC.binding.cpp
 	clang++ -fPIC -c ./tests/bindings/VerilatedVcdC.binding.cpp \
-		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
+		-I$(VERILATOR_INCLUDE) \
 		-I./obj_dir \
 		-o ./obj_dir/VerilatedVcdC.binding.o
 	ar rcs ./obj_dir/VerilatedVcdC.binding.a ./obj_dir/VerilatedVcdC.binding.o
 ./obj_dir/VerilatorStatic.binding.a: ./tests/bindings/VerilatorStatic.binding.cpp
 	clang++ -fPIC -c ./tests/bindings/VerilatorStatic.binding.cpp \
-		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
+		-I$(VERILATOR_INCLUDE) \
 		-I./obj_dir \
 		-o ./obj_dir/VerilatorStatic.binding.o
 	ar rcs ./obj_dir/VerilatorStatic.binding.a ./obj_dir/VerilatorStatic.binding.o
@@ -95,7 +102,7 @@ $(BINDING_TARGETS): ./obj_dir/V%.binding.a: ./obj_dir/V%.h $(GEN_BINDINGS)
 	$(GEN_BINDINGS) $* ./obj_dir/V$*.h ./obj_dir/V$*.binding.cpp \
 		./tests/odin/Components/$*/bindings.generated.odin $*
 	clang++ -fPIC -c ./obj_dir/V$*.binding.cpp \
-		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
+		-I$(VERILATOR_INCLUDE) \
 		-I./obj_dir \
 		-o ./obj_dir/V$*.binding.o
 	ar rcs $@ ./obj_dir/V$*.binding.o
@@ -105,6 +112,21 @@ assemble: $(ASM_PROGS)
 
 %: ./6502-code/ROM/%.asm
 	xa ./6502-code/ROM/$@.asm -o ./obj_dir/$@.o65
+
+# nestest, a 6502 test ROM by Kevin Horton, and the log of a good run. They aren't
+# ours, so they're downloaded instead of kept here, and checked against a hash.
+NESTEST_URL = https://raw.githubusercontent.com/christopherpow/nes-test-roms/95d8f621ae55cee0d09b91519a8989ae0e64753b/other
+./obj_dir/nestest.nes: NESTEST_SHA = f67d55fd6b3cf0bad1cc85f1df0d739c65b53e79cecb7fea8f77ec0eadab0004
+./obj_dir/nestest.log: NESTEST_SHA = 442c4dd5539c7e88b3fd73c7b732a7eadbd22b47c2cd9e58397ef147f64f6f8f
+./obj_dir/nestest.nes ./obj_dir/nestest.log:
+	curl -fsSL --max-time 60 -o $@.tmp $(NESTEST_URL)/$(@F)
+	echo "$(NESTEST_SHA)  $@.tmp" | shasum -a 256 -c -
+	mv $@.tmp $@
+
+# Once downloaded, it also runs with all the other tests
+.PHONY: nestest
+nestest: all ./obj_dir/nestest.nes ./obj_dir/nestest.log
+	odin test ./tests/odin/Components/topLevel -define:ODIN_TEST_NAMES=topLevel.nestest
 
 clean:
 	rm -f obj_dir/*
