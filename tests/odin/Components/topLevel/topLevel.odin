@@ -8,6 +8,7 @@ import "core:testing"
 @(private)
 StandardProgramRomAddr :: 0x8000
 
+// Does the one memory access of the current cycle
 @(private = "file")
 updateMemory :: proc(module: VtopLevel, testMap: TestMap.TestMap) {
 	p := ports(module)
@@ -29,7 +30,10 @@ toggle_clock :: proc(
 	shouldDump: bool,
 ) {
 	p := ports(module)
-	updateMemory(module, testMap)
+	// A cycle starts with clk rising, and its bus outputs then hold until the
+	// next one. Access memory once per cycle, as a device with side effects
+	// would need, and before clk falls, when the CPU decodes what it read.
+	if p.clk^ == 1 do updateMemory(module, testMap)
 	p.clk^ = 1 - p.clk^
 	eval(module)
 	if shouldDump {
