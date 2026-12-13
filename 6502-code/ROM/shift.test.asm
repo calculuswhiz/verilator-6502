@@ -42,6 +42,7 @@ end_mmio:
 ; Test ASL, LSR, ROL, ROR
 
 start_program_ROM:
+  cli               ; Reset sets I
   ; Accumulator
   lda #%01000000
   asl                    ; expect A=$80 P=N

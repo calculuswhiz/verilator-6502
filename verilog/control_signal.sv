@@ -13,6 +13,12 @@ module control_signal
 	input [7:0] mem_data,
 
 	input cpu_state_t state,
+	input rdy,
+
+	// See interrupts.sv
+	input take_interrupt,
+	input in_interrupt,
+	input use_nmi_vector,
 
 	output logic [7:0] ctl_irvect,
 	output p_flags_t ctl_pvect,
@@ -22,6 +28,7 @@ module control_signal
 	output ctl_t ctl,
 	/* verilator lint_on UNOPTFLAT */
 
+	output logic stall,
 	output page_invalid_state_t page_invalid_state,
 	output logic [7:0] next_state_path
 );
@@ -45,6 +52,8 @@ module control_signal
 	// The operand is in DL, not TL
 	logic group2_in_DL;
 	logic unhandled_state;
+
+	localparam BRK_OPCODE = 8'h00;
 
 	let data_bus_enables = {ctl.X_en, ctl.Y_en, ctl.Sd_en, ctl.ALUd_en, ctl.A_en,
 		ctl.PCLd_en, ctl.PCHd_en, ctl.DLd_en, ctl.DHd_en, ctl.TLd_en, ctl.THd_en,
@@ -113,6 +122,20 @@ module control_signal
 		setReadMem();
 		setMemBusSource(PCHm, PCLm);
 		ctl.PCL_inc = 1;
+	endfunction
+
+	// An interrupt throws the opcode away and runs BRK in its place, leaving
+	// PC on the instruction to return to.
+	function void fetchOpcode();
+		setReadMem();
+		setMemBusSource(PCHm, PCLm);
+		ctl.IR_ld = 1;
+		if (take_interrupt) begin
+			next_state_path = BRK_OPCODE;
+			ctl.IRmux_sel = irSel_ctl_irvect;
+		end
+		else
+			ctl.PCL_inc = 1;
 	endfunction
 
 	function void do_alu(aluop_t op, alu_mux_src_a_t a_src, alu_mux_src_b_t b_src);
@@ -307,12 +330,14 @@ module control_signal
 	page_invalid_state_t page_held = page_normal;
 	/* verilator lint_on PROCASSINIT */
 
-	always_ff @(posedge clk)
-		page_held <= page_invalid_state;
+	always_ff @(posedge clk) begin
+		if (~stall)
+			page_held <= page_invalid_state;
+	end
 
 	always_comb begin
 		ctl_pvect = P_in;
-		ctl_irvect = 8'h00;
+		ctl_irvect = BRK_OPCODE;
 
 		// Every control signal is off, every mux selects its 0 input (the
 		// data bus for the register muxes, A for the ALU's) and the ALU passes
@@ -324,6 +349,7 @@ module control_signal
 		ctl.PC_reset_n = 1;
 		ctl.aluop = alu_pas;
 		ctl.mem_rW = 1;
+		ctl.P_B = 1;
 
 		// Some stack instructions need to use IR_in.
 		next_state_path = mem_data;
@@ -341,18 +367,20 @@ module control_signal
 		unhandled_state = 0;
 
 		case (state)
-			fetch: begin
-				fetchAddressOpcode();
-				ctl.IR_ld = 1;
-			end
+			fetch: fetchOpcode();
+			// Boot loads PC from the reset vector. As on the 6502, reset sets I
+			// and takes 3 off S, like an interrupt that pushes nothing.
 			boot_1: begin
+				ctl_pvect.I = 1;
 				ctl.P_ld = 1;
+				ctl.S_dec = 1;
 				ctl.PCL_inc = 1;
 				setReadMem();
 				setMemBusSource(PCHm, PCLm);
 				ctl.DL_ld = 1;
 			end
 			boot_2: begin
+				ctl.S_dec = 1;
 				setReadMem();
 				setMemBusSource(PCHm, PCLm);
 				ctl.PCL_ld = 1;
@@ -423,10 +451,8 @@ module control_signal
 					ctl.PCLmux_sel = pclSel_memory_bus_l;
 					ctl.PCL_ld = 1;
 					check_page_invalid_state(.is_signed(1));
-				end else begin
-					fetchAddressOpcode();
-					ctl.IR_ld = 1;
-				end
+				end else
+					fetchOpcode();
 			end
 			BRANCH_TAKEN: begin
 				ctl.IR_ld = 1;
@@ -434,15 +460,17 @@ module control_signal
 				setMemBusSource(PCHm, PCLm);
 				unique case (page_invalid_state)
 					page_normal:
-						ctl.PCL_inc = 1;
+						fetchOpcode();
 					page_inc:
 						ctl.PCH_inc = 1;
 					page_dec:
 						ctl.PCH_dec = 1;
 				endcase
 			end
+			// BRK skips the byte after it. An interrupt returns to PC as it is.
 			BRK_IMP_1: begin
 				fetchAddressOpcode();
+				ctl.PCL_inc = ~in_interrupt;
 				ctl.IR_ld = 1;
 			end
 			BRK_IMP_2: begin
@@ -462,12 +490,14 @@ module control_signal
 				setMemBusSource(Spagem, Sm);
 				ctl.S_dec = 1;
 				setDataBusSource(db_src_Pd);
+				ctl.P_B = ~in_interrupt;
 				ctl_pvect.I = 1;
 				ctl.P_ld = 1;
 			end
 			BRK_IMP_5: begin
 				setReadMem();
 				setMemBusSource(IRQH, IRQL);
+				ctl.IRQLmux_sel = use_nmi_vector ? irqlSel_fa : irqlSel_fe;
 				ctl.PCL_ld = 1;
 			end
 			IDY_2: begin
@@ -503,7 +533,12 @@ module control_signal
 				setDataBusSource(db_src_DLd);
 				do_uo_rmw_combine();
 			end
-			boot_3, BUS_NOP: begin
+			boot_3: begin
+				ctl.S_dec = 1;
+				setReadMem();
+				setMemBusSource(PCHm, PCLm);
+			end
+			BUS_NOP: begin
 				// No operand, so PC is already in the right place.
 				setReadMem();
 				setMemBusSource(PCHm, PCLm);
@@ -610,9 +645,8 @@ module control_signal
 			// #region Stack
 			BRK_IMP: begin
 				setReadMem();
-				ctl.IRQL_en = 1;
-				ctl.IRQLmux_sel = irqlSel_ff;
-				ctl.IRQH_en = 1;
+				setMemBusSource(IRQH, IRQL);
+				ctl.IRQLmux_sel = use_nmi_vector ? irqlSel_fb : irqlSel_ff;
 				ctl.PCH_ld = 1;
 			end
 			RTS_IMP:
@@ -691,8 +725,6 @@ module control_signal
 				fetchAddressOpcode();
 				do_load('{A: 1, X: 1, Y: 0});
 			end
-			XAA_IMM: 
-				$error("XAA is not supported");
 			AXS_IMM: begin
 				fetchAddressOpcode();
 				do_axs();
@@ -923,30 +955,32 @@ module control_signal
 			end
 			// #endregion XID
 			// #region IDY
-			// If the page crossed, fix TH now and read in the fixup state
+			// This reads from the unfixed address. If the page crossed, the
+			// fixup state reads again once TH is fixed.
 			ORA_IDY, AND_IDY, EOR_IDY, ADC_IDY,
 			LDA_IDY, CMP_IDY, SBC_IDY: begin
+				setReadMem();
+				setMemBusSource(THm, TLm);
 				if (page_invalid_state != page_normal)
 					ctl.TH_inc = 1;
-				else begin
-					setReadMem();
-					setMemBusSource(THm, TLm);
+				else
 					run_group1 = 1;
-				end
 			end
+			// The write is always in the fixup state
 			STA_IDY: begin
+				setReadMem();
+				setMemBusSource(THm, TLm);
 				if (page_invalid_state != page_normal)
 					ctl.TH_inc = 1;
 			end
 			// UO
 			LAX_IDY: begin
+				setReadMem();
+				setMemBusSource(THm, TLm);
 				if (page_invalid_state != page_normal)
 					ctl.TH_inc = 1;
-				else begin
-					setReadMem();
-					setMemBusSource(THm, TLm);
+				else
 					do_load('{A: 1, X: 1, Y: 0});
-				end
 			end
 			// #endregion
 			// #region JMP
@@ -965,12 +999,20 @@ module control_signal
 				ctl.PCL_ld = 1;
 			end
 			// #endregion JMP
+			// Reads $ffff forever, as the 6502 does
+			JAMMED: begin
+				setReadMem();
+				setMemBusSource(IRQH, IRQL);
+				ctl.IRQLmux_sel = irqlSel_ff;
+			end
 			default: unhandled_state = 1;
 		endcase
 
 		if (unhandled_state) $warning("Not implemented. %s", state);
 		if (fix_page) fix_page_if_indexed();
-		if (run_group1) do_group1(group1_opcode);
+		// DH_inc means the index crossed a page, so this read is from the wrong
+		// address. Skip the op: the fixup state reads again and runs it.
+		if (run_group1 & ~ctl.DH_inc) do_group1(group1_opcode);
 		if (run_group2) do_group2_modify(group2_in_DL);
 
 		unique case (data_bus_source)
@@ -1008,6 +1050,18 @@ module control_signal
 			TLm: ctl.TLm_en = 1;
 			IRQL: ctl.IRQL_en = 1;
 		endcase
+
+		// RDY only holds up reads. A stalled cycle keeps driving the buses, but
+		// changes no register, so it can run again.
+		stall = ~rdy & ctl.mem_rW;
+		if (stall) begin
+			{ctl.X_ld, ctl.Y_ld, ctl.A_ld, ctl.P_ld, ctl.IR_ld} = '0;
+			{ctl.S_ld, ctl.S_inc, ctl.S_dec} = '0;
+			{ctl.PCL_ld, ctl.PCH_ld, ctl.PCL_inc, ctl.PCH_inc, ctl.PCH_dec} = '0;
+			{ctl.DL_ld, ctl.DH_ld, ctl.DL_inc, ctl.DH_inc, ctl.DH_dec} = '0;
+			{ctl.TL_ld, ctl.TH_ld, ctl.TH_inc} = '0;
+			ctl.DH_rst_n = 1;
+		end
 
 		// The buses OR their drivers together, so at most one may be enabled.
 		data_enable_check: assert ($onehot0(data_bus_enables))

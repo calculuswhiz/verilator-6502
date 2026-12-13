@@ -296,4 +296,5 @@ JSR_ABS_4 :: 0x520
 boot_1 :: 0xf00
 boot_2 :: 0xf01
 boot_3 :: 0xf02
+JAMMED :: 0xffe
 ERROR :: 0xfff

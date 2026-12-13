@@ -2,6 +2,7 @@
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
 
   ; Absolute loads
   lda zero          ; expect A=$00 P=Z

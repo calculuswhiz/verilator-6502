@@ -15,17 +15,36 @@ time it executes. Supported checks (separate with spaces or commas):
 	P=            flag letters from NV-BDIZC that are set (`-` for none), or a
 	              number for the whole byte. Bit 5 is always 1 and implied.
 	[addr]=       memory byte
-	cycles=       cycle count for this instruction
+	cycles=       cycle count for this instruction, with any stalled cycles
+	int=          NMI or IRQ: that interrupt is taken right after this
+	              instruction. Without it, no interrupt may be taken.
+
+These don't check anything, but drive the interrupt and RDY lines. N counts
+cycles from 1, this instruction's opcode fetch, and may run past its end:
+
+	nmi@N         NMI low during cycle N only
+	irq@N         IRQ low from cycle N on
+	irq_off@N     IRQ high from cycle N on
+	stall@N       RDY low from cycle N on, so the CPU stops at its next read
+	resume@N      RDY high from cycle N on
+
+The runner checks each interrupt itself: 7 cycles, the return address and P
+(with B clear) pushed, I set, and the right vector loaded.
 
 Values are $hex, %binary, decimal, or a label (optionally label+n / label-n).
 
 Every instruction's cycle count is checked against the opcode table
 (scripts/6502_opcode_cycles.csv), including branch-taken and page-cross
-penalties, so `cycles=` is only needed to override that.
+penalties and cycles stalled by RDY, so `cycles=` is only needed to override
+that.
 
 Every read-modify-write on memory (ASL ROL LSR ROR INC DEC SLO RLA SRE RRA
 DCP ISC) must also write its target twice, as the NMOS 6502 does: first the
 unchanged value, then the result.
+
+Every indexed instruction (abs,X abs,Y (zp),Y) that crosses a page, or that
+writes, must first read the address it gets before fixing the high byte. On the
+NES that can be a PPU or APU register, which notices.
 
 The program ends when an instruction jumps to itself (e.g. `trap: jmp trap`).
 
@@ -54,9 +73,12 @@ ROM_DIR :: "6502-code/ROM/"
 OUT_DIR :: "./obj_dir/"
 @(private = "file")
 CYCLE_TABLE_PATH :: "./scripts/6502_opcode_cycles.csv"
-// Longest real instruction is 8 cycles; anything past this is a hang.
+// Longest real instruction is 8 cycles; anything past this is a hang. Stalled
+// cycles don't count.
 @(private = "file")
 MAX_INSTRUCTION_CYCLES :: 16
+@(private = "file")
+MAX_STALLED_CYCLES :: 1_000
 @(private = "file")
 MAX_INSTRUCTIONS :: 10_000
 // Extra trips around the final `jmp trap` so waveforms don't end abruptly.
@@ -73,6 +95,26 @@ Check_Kind :: enum {
 	PC,
 	Mem,
 	Cycles,
+	Int,
+	Nmi_Pulse,
+	Irq_Low,
+	Irq_High,
+	Rdy_Low,
+	Rdy_High,
+}
+
+@(private = "file")
+Interrupt :: enum {
+	None,
+	NMI,
+	IRQ,
+}
+
+// An interrupt line change at a cycle of the whole run
+@(private = "file")
+Line_Event :: struct {
+	cycle: int,
+	kind:  Check_Kind,
 }
 
 @(private = "file")
@@ -172,6 +214,13 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 
 	trapLaps := 0
 	writes: [dynamic]Bus_Write
+	// The address on the bus in each cycle of the instruction
+	addresses: [dynamic]u16
+	now := 0
+	events: [dynamic]Line_Event
+	// What the last instruction said comes next, and where it was
+	expectedInt := Interrupt.None
+	lastPc := p.dbg_PC_out^
 	for _ in 0 ..< MAX_INSTRUCTIONS {
 		pc := p.dbg_PC_out^
 		if p.dbg_sync^ != 1 {
@@ -179,19 +228,76 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 			return
 		}
 		x, y := p.dbg_X_out^, p.dbg_Y_out^
+		s, flags := p.dbg_S_out^, p.dbg_P_out^
 
-		cycles := 0
+		interrupted := p.dbg_interrupt^ == 1
+		if interrupted != (expectedInt != .None) {
+			fail(
+				t,
+				"%s: `%s`: expected interrupt %v next, but %s",
+				asm_location(&prog, lastPc),
+				source_of(&prog, lastPc),
+				expectedInt,
+				"one was taken" if interrupted else "none was taken",
+			)
+			return
+		}
+
+		lineExpect: ^Line_Expect
+		hasExpect := false
+		if line, ok := prog.addr_to_line[pc]; ok && !interrupted {
+			lineExpect, hasExpect = prog.expects[line]
+		}
+		takenInt := expectedInt
+		if !interrupted {
+			expectedInt = .None
+			lastPc = pc
+		}
+		if hasExpect {
+			for c in lineExpect.checks {
+				#partial switch c.kind {
+				case .Int:
+					expectedInt = Interrupt(c.value)
+				case .Nmi_Pulse, .Irq_Low, .Irq_High, .Rdy_Low, .Rdy_High:
+					append(&events, Line_Event{now + c.value - 1, c.kind})
+				}
+			}
+		}
+
+		cycles, stalls := 0, 0
 		clear(&writes)
+		clear(&addresses)
 		for {
 			// The bus outputs now are what this cycle writes to memory
 			if p.mem_rW^ == 0 {
 				addr := p.mem_address^
 				append(&writes, Bus_Write{addr, p.mem_wData^, TestMap.readMap(testMap, addr)})
 			}
+			p.nmi_n^ = 1
+			for e in events {
+				if e.cycle != now do continue
+				#partial switch e.kind {
+				case .Nmi_Pulse:
+					p.nmi_n^ = 0
+				case .Irq_Low:
+					p.irq_n^ = 0
+				case .Irq_High:
+					p.irq_n^ = 1
+				case .Rdy_Low:
+					p.rdy^ = 0
+				case .Rdy_High:
+					p.rdy^ = 1
+				}
+			}
+			stalled := p.rdy^ == 0 && p.mem_rW^ == 1
+			if !stalled do append(&addresses, p.mem_address^)
 			run_n_cycles(1, top, testMap, vcdOut, &counter, true)
 			cycles += 1
-			if p.dbg_sync^ == 1 do break
-			if cycles >= MAX_INSTRUCTION_CYCLES {
+			now += 1
+			if stalled do stalls += 1
+			// A stalled opcode fetch is still at its own sync
+			if p.dbg_sync^ == 1 && !stalled do break
+			if cycles - stalls >= MAX_INSTRUCTION_CYCLES || stalls >= MAX_STALLED_CYCLES {
 				fail(
 					t,
 					"%s: `%s` never finished (no opcode fetch after %d cycles, state=$%03x)",
@@ -205,10 +311,10 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 		}
 
 		nextPc := p.dbg_PC_out^
-		lineExpect: ^Line_Expect
-		hasExpect := false
-		if line, ok := prog.addr_to_line[pc]; ok {
-			lineExpect, hasExpect = prog.expects[line]
+		if interrupted {
+			check_interrupt(t, &prog, testMap, lastPc, takenInt, pc, s, flags, p.dbg_P_out^, nextPc, cycles - stalls, writes[:])
+			expectedInt = .None
+			continue
 		}
 
 		cycleOverride := -1
@@ -217,8 +323,11 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 				if c.kind == .Cycles do cycleOverride = c.value
 			}
 		}
+		// `cycles=` counts the stalled ones. The table doesn't know about them.
+		if cycleOverride < 0 do cycles -= stalls
 		check_cycles(t, &prog, testMap, pc, nextPc, x, y, cycles, cycleOverride)
 		check_rmw_writes(t, &prog, testMap, pc, writes[:])
+		check_dummy_read(t, &prog, testMap, pc, x, y, addresses[:])
 		if hasExpect {
 			lineExpect.hits += 1
 			run_checks(t, &prog, top, testMap, pc, lineExpect)
@@ -370,6 +479,25 @@ load_expectations :: proc(t: ^testing.T, prog: ^Asm_Program) -> bool {
 
 @(private = "file")
 parse_check :: proc(prog: ^Asm_Program, tok: string) -> (c: Check, ok: bool) {
+	if at := strings.index_byte(tok, '@'); at > 0 {
+		switch tok[:at] {
+		case "nmi":
+			c.kind = .Nmi_Pulse
+		case "irq":
+			c.kind = .Irq_Low
+		case "irq_off":
+			c.kind = .Irq_High
+		case "stall":
+			c.kind = .Rdy_Low
+		case "resume":
+			c.kind = .Rdy_High
+		case:
+			return
+		}
+		c.value = parse_value(prog, tok[at + 1:]) or_return
+		return c, c.value >= 1
+	}
+
 	eq := strings.index_byte(tok, '=')
 	if eq <= 0 do return
 	key, val := tok[:eq], tok[eq + 1:]
@@ -382,6 +510,14 @@ parse_check :: proc(prog: ^Asm_Program, tok: string) -> (c: Check, ok: bool) {
 	}
 
 	switch strings.to_upper(key, context.temp_allocator) {
+	case "INT":
+		switch val {
+		case "NMI":
+			return {kind = .Int, value = int(Interrupt.NMI)}, true
+		case "IRQ":
+			return {kind = .Int, value = int(Interrupt.IRQ)}, true
+		}
+		return
 	case "A":
 		c.kind = .A
 	case "X":
@@ -508,8 +644,8 @@ run_checks :: proc(
 			if int(got) == c.value do continue
 			name = fmt.tprintf("[$%04x]", c.addr)
 			expected, actual = fmt.tprintf("$%02x", c.value), fmt.tprintf("$%02x", got)
-		case .Cycles:
-			continue // checked in check_cycles
+		case .Cycles, .Int, .Nmi_Pulse, .Irq_Low, .Irq_High, .Rdy_Low, .Rdy_High:
+			continue // handled by run_asm_test
 		}
 		fail(
 			t,
@@ -521,6 +657,31 @@ run_checks :: proc(
 			actual,
 		)
 	}
+}
+
+// Where an indexed instruction's operand points before and after adding the
+// index. Not ok for the other modes, zero page ones included.
+@(private = "file")
+indexed_address :: proc(testMap: TestMap.TestMap, pc: u16, x, y: u8) -> (base, indexed: u16, ok: bool) {
+	operand := u16(TestMap.readMap(testMap, pc + 1))
+	absolute := operand | u16(TestMap.readMap(testMap, pc + 2)) << 8
+	switch cycle_table[TestMap.readMap(testMap, pc)].mode {
+	case "abx":
+		return absolute, absolute + u16(x), true
+	case "aby":
+		return absolute, absolute + u16(y), true
+	case "izy":
+		pointer :=
+			u16(TestMap.readMap(testMap, operand)) |
+			u16(TestMap.readMap(testMap, (operand + 1) & 0xff)) << 8
+		return pointer, pointer + u16(y), true
+	}
+	return
+}
+
+@(private = "file")
+crosses_page :: proc(a, b: u16) -> bool {
+	return a & 0xff00 != b & 0xff00
 }
 
 @(private = "file")
@@ -544,30 +705,19 @@ check_cycles :: proc(
 		fail(t, "%s: opcode $%02x has no cycle count in %s", asm_location(prog, pc), opcode, CYCLE_TABLE_PATH)
 		return
 	} else if info.variable {
-		operand := u16(TestMap.readMap(testMap, pc + 1))
-		absolute := operand | u16(TestMap.readMap(testMap, pc + 2)) << 8
-		crossed := proc(base: u16, index: u8) -> bool {
-			return base & 0xff00 != (base + u16(index)) & 0xff00
-		}
-		switch info.mode {
-		case "rel":
+		if info.mode == "rel" {
 			if nextPc != pc + 2 {
 				expected += 1
 				why = " (branch taken)"
-				if (pc + 2) & 0xff00 != nextPc & 0xff00 {
+				if crosses_page(pc + 2, nextPc) {
 					expected += 1
 					why = " (branch taken, page crossed)"
 				}
 			}
-		case "abx":
-			if crossed(absolute, x) {expected += 1; why = " (page crossed)"}
-		case "aby":
-			if crossed(absolute, y) {expected += 1; why = " (page crossed)"}
-		case "izy":
-			pointer :=
-				u16(TestMap.readMap(testMap, operand)) |
-				u16(TestMap.readMap(testMap, (operand + 1) & 0xff)) << 8
-			if crossed(pointer, y) {expected += 1; why = " (page crossed)"}
+		} else if base, indexed, ok := indexed_address(testMap, pc, x, y);
+		   ok && crosses_page(base, indexed) {
+			expected += 1
+			why = " (page crossed)"
 		}
 	}
 
@@ -581,6 +731,92 @@ check_cycles :: proc(
 			expected,
 			why,
 		)
+	}
+}
+
+// Indexing adds to the low byte first, and fixes the high byte a cycle later.
+// Reads that cross a page, and all writes, read the unfixed address meanwhile.
+@(private = "file")
+check_dummy_read :: proc(
+	t: ^testing.T,
+	prog: ^Asm_Program,
+	testMap: TestMap.TestMap,
+	pc: u16,
+	x, y: u8,
+	addresses: []u16,
+) {
+	info := cycle_table[TestMap.readMap(testMap, pc)]
+	base, indexed, ok := indexed_address(testMap, pc, x, y)
+	if !ok do return
+	// Reads are the ones whose cycle count depends on crossing a page
+	if info.variable && !crosses_page(base, indexed) do return
+
+	// After the opcode, operand and, for (zp),Y, the pointer
+	cycle := 5 if info.mode == "izy" else 4
+	unfixed := base & 0xff00 | indexed & 0x00ff
+	if len(addresses) <= cycle do return // check_cycles reports it
+	if addresses[cycle - 1] != unfixed || addresses[cycle] != indexed {
+		fail(
+			t,
+			"%s: `%s` should access $%04x then $%04x in cycles %d and %d, but accessed $%04x then $%04x",
+			asm_location(prog, pc),
+			source_of(prog, pc),
+			unfixed,
+			indexed,
+			cycle,
+			cycle + 1,
+			addresses[cycle - 1],
+			addresses[cycle],
+		)
+	}
+}
+
+// An interrupt pushes PC and P, sets I and jumps through its vector.
+// `lastPc` is the instruction it came after, for the failure messages.
+@(private = "file")
+check_interrupt :: proc(
+	t: ^testing.T,
+	prog: ^Asm_Program,
+	testMap: TestMap.TestMap,
+	lastPc: u16,
+	kind: Interrupt,
+	pc: u16,
+	s, flags, flagsAfter: u8,
+	nextPc: u16,
+	cycles: int,
+	writes: []Bus_Write,
+) {
+	location := asm_location(prog, lastPc)
+	if cycles != 7 do fail(t, "%s: the %v after it took %d cycles, expected 7", location, kind, cycles)
+
+	vector: u16 = 0xfffa if kind == .NMI else 0xfffe
+	target := u16(TestMap.readMap(testMap, vector)) | u16(TestMap.readMap(testMap, vector + 1)) << 8
+	if nextPc != target {
+		fail(t, "%s: the %v after it went to $%04x, expected $%04x", location, kind, nextPc, target)
+	}
+	if flagsAfter != flags | 0x04 {
+		fail(t, "%s: the %v after it left P = %s", location, kind, format_flags(flagsAfter))
+	}
+
+	pushed := [3]u8{u8(pc >> 8), u8(pc), flags & 0xef}
+	if len(writes) != len(pushed) {
+		fail(t, "%s: the %v after it wrote %d bytes, expected 3", location, kind, len(writes))
+		return
+	}
+	for w, i in writes {
+		addr := 0x0100 | u16(s - u8(i))
+		if w.addr != addr || w.value != pushed[i] {
+			fail(
+				t,
+				"%s: the %v after it pushed [$%04x]=$%02x, expected [$%04x]=$%02x",
+				location,
+				kind,
+				w.addr,
+				w.value,
+				addr,
+				pushed[i],
+			)
+		}
 	}
 }
 

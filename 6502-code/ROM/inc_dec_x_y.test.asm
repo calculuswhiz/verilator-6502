@@ -4,6 +4,7 @@
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
   inx               ; expect X=$01
   dex               ; expect X=$00 P=Z
   dex               ; expect X=$ff P=N

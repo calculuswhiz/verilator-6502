@@ -49,6 +49,7 @@ end_mmio:
 ; Test AND, ORA, EOR. BIT covered in flags/branch test
 
 start_program_ROM:
+  cli               ; Reset sets I
   ; Immediate
 
   lda #$ff ; Set N

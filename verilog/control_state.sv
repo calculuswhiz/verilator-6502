@@ -12,8 +12,9 @@ module control_state
 	/* verilator lint_on UNUSEDSIGNAL */
 	input page_invalid_state_t page_invalid_state,
 
+	input stall,
+
 	input logic [7:0] next_state_path,
-	input [7:0] mem_data,
 
 	// Power-on state is boot_1, before any reset
 	/* verilator lint_off PROCASSINIT */
@@ -105,16 +106,8 @@ module control_state
 					mode_abs, mode_abx, mode_aby, mode_ind: return ABSOLUTE_1;
 					mode_xid: return XID_1;
 					mode_idy: return IDY_1;
-					default: begin
-						$error(
-							"Invalid no-branch state %x in %s. Mem: %x, IR: %x",
-							next_state_path,
-							state.name(),
-							mem_data,
-							IR_in
-						);
-						return ERROR;
-					end
+					// mode_none
+					default: return JAMMED;
 				endcase
 		endcase
 	endfunction
@@ -270,6 +263,10 @@ module control_state
 			PLA_IMP_1: next_state <= PLA_IMP;
 			PLP_IMP_1: next_state <= PLP_IMP;
 
+			// Only reset gets out
+			JAMMED: next_state <= JAMMED;
+
+			// A bug in the core, unlike JAMMED
 			ERROR: begin
 				$display("Machine is in error state. Halting...");
 				$finish;
@@ -286,7 +283,10 @@ module control_state
 	end
 
 	always_ff @(posedge clk) begin
-		state <= ~forceReset_n ? boot_1 : next_state;
+		if (~forceReset_n)
+			state <= boot_1;
+		else if (~stall)
+			state <= next_state;
 	end
 
 endmodule

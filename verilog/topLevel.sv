@@ -6,6 +6,15 @@ module topLevel
 	input clk,
 	input forceReset_n,
 
+	// Interrupts, active low as on the 6502's pins: tie them to 1 if unused.
+	// Sampled on the rising edge of clk, which ends a cycle.
+	input nmi_n,
+	input irq_n,
+	// While low, the CPU repeats a read cycle instead of finishing it. Writes
+	// finish anyway, as on the NMOS 6502. Tie it to 1 if unused. Sampled with
+	// the interrupts, so the CPU is stalled when ~rdy & mem_rW.
+	input rdy,
+
 	input [7:0] mem_rData,
 	output mem_rW,
 	/* verilator lint_off UNOPTFLAT */
@@ -25,7 +34,12 @@ module topLevel
 	output logic [15:0] dbg_T_out,
 	output logic [15:0] dbg_PC_out,
 	output cpu_state_t dbg_state_out,
-	output dbg_sync
+	output dbg_sync,
+	// High with dbg_sync when an interrupt replaces the instruction at PC
+	output dbg_interrupt,
+	// The CPU ran KIL, or an unstable opcode that isn't implemented, and is
+	// stuck until reset
+	output dbg_jammed
 );
 
 	// #region Internal Signals
@@ -59,7 +73,7 @@ module topLevel
 	wire word_t Tdbuf_out;
 	wire p_flags_t ctl_pvect;
 	p_flags_t P_out;
-	// P as PHP and BRK push it
+	// P as it gets pushed
 	p_flags_t P_pushed;
 	wire [7:0] Pbuf_out;
 	wire [7:0] ctl_irvect;
@@ -76,6 +90,7 @@ module topLevel
 	assign dbg_PC_out = PC_out;
 	assign dbg_D_out = D_out;
 	assign dbg_T_out = T_out;
+	assign dbg_jammed = dbg_state_out == JAMMED;
 
 	/* verilator lint_off UNOPTFLAT */
 	wire [7:0] Smux_out, Amux_out;
@@ -88,7 +103,7 @@ module topLevel
 	logic [7:0] TLmux_out;
 	p_flags_t Pmux_out;
 	wire [7:0] IRmux_out;
-	wire [7:0] IRQLmux_out;
+	logic [7:0] IRQLmux_out;
 
 	wire [7:0] membuf_out;
 
@@ -132,7 +147,8 @@ module topLevel
 		.clk(clk),
 		.load(signals.S_ld),
 		.inc(signals.S_inc),
-		.dec(signals.S_dec),
+		// Boot takes 3 off S once, however long reset is held
+		.dec(signals.S_dec & forceReset_n),
 		.in(Smux_out),
 		.out(S_out)
 	);
@@ -317,8 +333,8 @@ module topLevel
 	// #region P
 
 	// Bit 5 always reads 1. B (bit 4) isn't a flag: it exists only in the copy
-	// of P that PHP and BRK push, so P never stores it and its bus driver
-	// sets it. (A hardware IRQ or NMI would push it clear.)
+	// of P that gets pushed, so P never stores it and its bus driver adds it.
+	// PHP and BRK push it set, and an IRQ or NMI pushes it clear.
 	always_comb begin
 		Pmux_out = signals.Pmux_sel == pSel_ctl_pvect ? ctl_pvect : data_bus;
 		Pmux_out.ONE = 1;
@@ -332,7 +348,7 @@ module topLevel
 
 	always_comb begin
 		P_pushed = P_out;
-		P_pushed.B = 1;
+		P_pushed.B = signals.P_B;
 	end
 
 	assign Pbuf_out = signals.Pd_en ? P_pushed : 8'h00;
@@ -363,7 +379,8 @@ module topLevel
 		.ALUA_sign(ALU_Amux_out[7]),
 		.mem_data(mem_rData),
 		.state_out(dbg_state_out),
-		.sync_out(dbg_sync)
+		.sync_out(dbg_sync),
+		.interrupt_out(dbg_interrupt)
 	);
 
 	// #endregion
@@ -372,7 +389,14 @@ module topLevel
 
 	assign IRQbuf_out.h = signals.IRQH_en ? 8'hff : 8'h00;
 
-	assign IRQLmux_out = signals.IRQLmux_sel == irqlSel_fe ? 8'hfe : 8'hff;
+	always_comb begin
+		unique case (signals.IRQLmux_sel)
+			irqlSel_fe: IRQLmux_out = 8'hfe;
+			irqlSel_ff: IRQLmux_out = 8'hff;
+			irqlSel_fa: IRQLmux_out = 8'hfa;
+			irqlSel_fb: IRQLmux_out = 8'hfb;
+		endcase
+	end
 	assign IRQbuf_out.l = signals.IRQL_en ? IRQLmux_out : 8'h00;
 
 	// #endregion

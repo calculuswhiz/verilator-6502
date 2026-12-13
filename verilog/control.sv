@@ -7,7 +7,11 @@ module control
 
 	input clk,
 
-	input [7:0] P_in,
+	input nmi_n,
+	input irq_n,
+	input rdy,
+
+	input p_flags_t P_in,
 	input [7:0] IR_in,
 	input alu_flags_t alu_flags_in,
 	input ALUA_sign,
@@ -21,7 +25,9 @@ module control
 	/* verilator lint_on UNOPTFLAT */
 
 	output cpu_state_t state_out,
-	output logic sync_out
+	output logic sync_out,
+	// This opcode fetch is thrown away to answer an interrupt
+	output logic interrupt_out
 );
 	cpu_state_t state;
 
@@ -29,6 +35,17 @@ module control
 
 	// Source select. IR_out or mem_data.
 	logic [7:0] next_state_path;
+
+	// This cycle will be repeated, so nothing may change at its end
+	logic stall;
+
+	logic take_interrupt, in_interrupt, use_nmi_vector;
+
+	interrupts Interrupts(
+		.*,
+		.irq_disable(P_in.I),
+		.sync(sync_out)
+	);
 
 	control_signal CtlSignal(.*);
 
@@ -38,5 +55,6 @@ module control
 	);
 
 	assign state_out = state;
+	assign interrupt_out = sync_out & take_interrupt;
 
 endmodule

@@ -299,6 +299,7 @@ package cpu_state_pkg;
 		boot_1 = 12'hf00,
 		boot_2 = 12'hf01,
 		boot_3 = 12'hf02,
+		JAMMED = 12'hffe,
 		ERROR = 12'hfff
 	} cpu_state_t;
 

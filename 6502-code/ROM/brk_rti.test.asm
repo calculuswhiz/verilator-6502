@@ -9,12 +9,13 @@
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
 
   ldx #$ff
   txs
 
   ; Pushes PCH, PCL (of trap, skipping the padding byte), then P with B set
-  brk               ; expect PC=interrupt_routine P=NI [$01ff]=$80 [$01fe]=$05 [$01fd]=$b0
+  brk               ; expect PC=interrupt_routine P=NI [$01ff]=$80 [$01fe]=$06 [$01fd]=$b0
   nop ; Padding byte
 
 trap: jmp trap

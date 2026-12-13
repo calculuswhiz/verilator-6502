@@ -2,6 +2,7 @@
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
   lda #$ff
   tax               ; expect X=$ff P=N
   lda #$00

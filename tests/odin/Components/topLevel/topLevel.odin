@@ -8,12 +8,16 @@ import "core:testing"
 @(private)
 StandardProgramRomAddr :: 0x8000
 
+// Does the one memory access of the current cycle
 @(private = "file")
 updateMemory :: proc(module: VtopLevel, testMap: TestMap.TestMap) {
 	p := ports(module)
 	mem_address := p.mem_address^
 	if p.mem_rW^ == 1 {
 		mem_value := TestMap.readMap(testMap, mem_address)
+		// The CPU is stalled and must ignore what it reads: on the NES, DMA has
+		// the bus. This is KIL, which would jam it.
+		if p.rdy^ == 0 do mem_value = 0x02
 		p.mem_rData^ = mem_value
 	} else {
 		TestMap.writeToMap(testMap, mem_address, p.mem_wData^)
@@ -29,7 +33,10 @@ toggle_clock :: proc(
 	shouldDump: bool,
 ) {
 	p := ports(module)
-	updateMemory(module, testMap)
+	// A cycle starts with clk rising, and its bus outputs then hold until the
+	// next one. Access memory once per cycle, as a device with side effects
+	// would need, and before clk falls, when the CPU decodes what it read.
+	if p.clk^ == 1 do updateMemory(module, testMap)
 	p.clk^ = 1 - p.clk^
 	eval(module)
 	if shouldDump {
@@ -77,6 +84,9 @@ reset :: proc(
 ) -> int {
 	p := ports(top)
 	p.forceReset_n^ = 1
+	p.nmi_n^ = 1
+	p.irq_n^ = 1
+	p.rdy^ = 1
 	p.clk^ = 0
 	eval(top)
 	counter := 0
@@ -109,6 +119,9 @@ reset :: proc(
 	toggle_clock(top, testMap, vcdOut, &counter, dumpDuringReset)
 	testing.expect_value(t, p.dbg_state_out^, PcState.fetch)
 	testing.expect_value(t, p.dbg_PC_out^, StandardProgramRomAddr)
+	// Reset takes 3 off S and sets I
+	testing.expect_value(t, p.dbg_S_out^, 0xfd)
+	testing.expect_value(t, p.dbg_P_out^, 0x24)
 
 	return counter
 }

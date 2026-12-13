@@ -9,6 +9,7 @@
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
   clv
 
   ; SLO - M = M ASL 1, then A = A OR M

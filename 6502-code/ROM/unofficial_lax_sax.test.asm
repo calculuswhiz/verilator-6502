@@ -7,6 +7,7 @@
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
   clv
 
   ; LAX - A = X = M

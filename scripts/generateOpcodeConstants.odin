@@ -192,9 +192,9 @@ READ_MODIFY_WRITES :: []string {
 // Instructions that never touch the memory their operand points at
 @(private = "file")
 NO_ACCESS :: []string{"JMP", "JSR"}
-// Not implemented: they decode to the ERROR state
+// Not implemented: these jam the CPU
 @(private = "file")
-NOT_IMPLEMENTED :: []string{"JAM", "SHA", "SHX", "SHY", "TAS", "LAS"}
+NOT_IMPLEMENTED :: []string{"JAM", "ANE", "SHA", "SHX", "SHY", "TAS", "LAS"}
 
 @(private = "file")
 Opcode_Entry :: struct {
@@ -303,7 +303,7 @@ package opcode_info_pkg;
 
 	// How an opcode reaches its operand. Accumulator ops count as implied.
 	typedef enum logic [3:0] {
-		mode_none, // Not implemented: JAM and the unstable SHA/SHX/SHY/TAS/LAS
+		mode_none, // Jams the CPU: JAM and the unstable ANE/SHA/SHX/SHY/TAS/LAS
 		mode_imp, mode_imm, mode_rel,
 		mode_zpg, mode_zpx, mode_zpy,
 		mode_abs, mode_abx, mode_aby, mode_ind,

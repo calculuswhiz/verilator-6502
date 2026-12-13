@@ -9,6 +9,7 @@
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
   ; Seed $02fe-$0300 for the absolute indexed loads
   lda #$00
   sta $02fe

@@ -45,6 +45,7 @@ end_mmio:
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
   ; Immediate. Only adc/sbc have immediate modes
 
   adc #$00               ; expect A=$00 P=Z

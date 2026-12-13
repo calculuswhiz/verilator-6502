@@ -41,13 +41,13 @@
 <text x="660" y="48" class="lgd" font-weight="bold">Notes</text>
 <text x="660" y="72" class="lgd">Mux pins are labelled with the select value that picks them.</text>
 <text x="660" y="92" class="lgd">PCL_inc counts all 16 bits of PC; reset loads $fffc.</text>
-<text x="660" y="112" class="lgd">P bit 5 always reads 1; bit 4 (B) reads 0 but is pushed as 1.</text>
-<text x="660" y="132" class="lgd">$ff and $fe/$ff address the BRK/IRQ vector at $fffe/$ffff.</text>
+<text x="660" y="112" class="lgd">P bit 5 always reads 1; bit 4 (B) reads 0 but is pushed as P_B.</text>
+<text x="660" y="132" class="lgd">$ff and $fe/$ff or $fa/$fb address the BRK/IRQ or NMI vector.</text>
 <text x="660" y="152" class="lgd">mem_rData also goes to CTL, to decode the next opcode early.</text>
 <rect class="ctlbox" x="1280.7" y="34" width="640.0" height="118"/>
 <text x="1600.7" y="74" class="name" text-anchor="middle">CTL</text>
-<text x="1600.7" y="100" class="ctl2" text-anchor="middle">in: IR, P, ALU flags and A-input sign, mem_rData (next opcode)</text>
-<text x="1600.7" y="118" class="ctl2" text-anchor="middle">out: every *_ld *_inc *_dec *_en *_sel, aluop, b_invert, C_in,</text>
+<text x="1600.7" y="100" class="ctl2" text-anchor="middle">in: IR, P, ALU flags and A-input sign, mem_rData (next opcode), NMI, IRQ, RDY</text>
+<text x="1600.7" y="118" class="ctl2" text-anchor="middle">out: every *_ld *_inc *_dec *_en *_sel, aluop, b_invert, C_in, P_B,</text>
 <text x="1600.7" y="136" class="ctl2" text-anchor="middle">mem_rW, ctl_pvect, ctl_irvect, DH_rst_n, PC_reset_n</text>
 <polygon class="mux" points="458.2,398.0 480.2,406.8 480.2,433.2 458.2,442.0"/>
 <text x="461.2" y="415.5" class="pin" text-anchor="start">0</text>
@@ -369,22 +369,28 @@
 <polyline class="drv" points="2945.4,420.0 2945.4,201.5"/>
 <polygon class="drvh" points="2945.4,201.5 2940.4,212.5 2950.4,212.5"/>
 <text x="2949.4" y="224.0" class="en" text-anchor="start">IR_en</text>
-<text x="3044.4" y="368.0" class="note" text-anchor="middle">vector address</text>
-<text x="3044.4" y="382.0" class="note" text-anchor="middle">$fffe/$ffff</text>
+<text x="3044.4" y="354.0" class="note" text-anchor="middle">vector address</text>
+<text x="3044.4" y="368.0" class="note" text-anchor="middle">$fffe/f, $fffa/b</text>
 <rect class="const" x="2989.4" y="409" width="34" height="22"/>
 <text x="3006.4" y="424.5" class="constt" text-anchor="middle">$ff</text>
 <polyline class="drv" points="3006.4,431.0 3006.4,698.5"/>
 <polygon class="drvh" points="3006.4,698.5 3001.4,687.5 3011.4,687.5"/>
 <text x="3010.4" y="688.0" class="en" text-anchor="start">IRQH_en</text>
-<polygon class="mux" points="3079.4,398.0 3101.4,406.8 3101.4,433.2 3079.4,442.0"/>
-<text x="3082.4" y="415.5" class="pin" text-anchor="start">0</text>
+<polygon class="mux" points="3079.4,382.0 3101.4,390.8 3101.4,449.2 3079.4,458.0"/>
+<text x="3082.4" y="399.5" class="pin" text-anchor="start">0</text>
+<polyline class="w" points="3071.4,396.0 3079.4,396.0"/>
+<text x="3068.4" y="400.0" class="lbl" text-anchor="end">$fe</text>
+<text x="3082.4" y="415.5" class="pin" text-anchor="start">1</text>
 <polyline class="w" points="3071.4,412.0 3079.4,412.0"/>
-<text x="3068.4" y="416.0" class="lbl" text-anchor="end">$fe</text>
-<text x="3082.4" y="431.5" class="pin" text-anchor="start">1</text>
+<text x="3068.4" y="416.0" class="lbl" text-anchor="end">$ff</text>
+<text x="3082.4" y="431.5" class="pin" text-anchor="start">2</text>
 <polyline class="w" points="3071.4,428.0 3079.4,428.0"/>
-<text x="3068.4" y="432.0" class="lbl" text-anchor="end">$ff</text>
-<polyline class="ctlw" points="3090.4,437.6 3090.4,450.0"/>
-<text x="3090.4" y="462.0" class="sel" text-anchor="middle">IRQLmux_sel</text>
+<text x="3068.4" y="432.0" class="lbl" text-anchor="end">$fa</text>
+<text x="3082.4" y="447.5" class="pin" text-anchor="start">3</text>
+<polyline class="w" points="3071.4,444.0 3079.4,444.0"/>
+<text x="3068.4" y="448.0" class="lbl" text-anchor="end">$fb</text>
+<polyline class="ctlw" points="3090.4,453.6 3090.4,466.0"/>
+<text x="3090.4" y="478.0" class="sel" text-anchor="middle">IRQLmux_sel</text>
 <polyline class="w" points="3101.4,420.0 3117.4,420.0"/>
 <polyline class="drv" points="3117.4,420.0 3117.4,638.5"/>
 <polygon class="drvh" points="3117.4,638.5 3112.4,627.5 3122.4,627.5"/>

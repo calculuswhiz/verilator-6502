@@ -50,6 +50,7 @@ end_mmio:
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
   ; Indirect, X
   /*
     A + PEEK(

@@ -3,7 +3,7 @@
 ; 8000-fff9
 start_program_ROM:
   ; The runner checks the boot sequence itself; these just run afterwards.
-  nop
+  nop               ; expect S=$fd P=I irq@1 ; I is set, so IRQ is ignored
   nop
   nop
   nop

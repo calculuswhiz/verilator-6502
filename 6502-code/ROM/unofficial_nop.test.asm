@@ -10,6 +10,7 @@
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
   ; A=$5a X=$01 Y=$a5 S=$ff, and every flag but Z set
   ldx #$ff
   txs

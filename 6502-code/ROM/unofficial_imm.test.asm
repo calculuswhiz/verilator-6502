@@ -7,6 +7,7 @@
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
   clv
 
   ; ANC - A = A AND imm, then C = bit 7 (two opcodes, $0b and $2b)
