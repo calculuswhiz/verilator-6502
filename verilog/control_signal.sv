@@ -957,30 +957,32 @@ module control_signal
 			end
 			// #endregion XID
 			// #region IDY
-			// If the page crossed, fix TH now and read in the fixup state
+			// This reads from the unfixed address. If the page crossed, the
+			// fixup state reads again once TH is fixed.
 			ORA_IDY, AND_IDY, EOR_IDY, ADC_IDY,
 			LDA_IDY, CMP_IDY, SBC_IDY: begin
+				setReadMem();
+				setMemBusSource(THm, TLm);
 				if (page_invalid_state != page_normal)
 					ctl.TH_inc = 1;
-				else begin
-					setReadMem();
-					setMemBusSource(THm, TLm);
+				else
 					run_group1 = 1;
-				end
 			end
+			// The write is always in the fixup state
 			STA_IDY: begin
+				setReadMem();
+				setMemBusSource(THm, TLm);
 				if (page_invalid_state != page_normal)
 					ctl.TH_inc = 1;
 			end
 			// UO
 			LAX_IDY: begin
+				setReadMem();
+				setMemBusSource(THm, TLm);
 				if (page_invalid_state != page_normal)
 					ctl.TH_inc = 1;
-				else begin
-					setReadMem();
-					setMemBusSource(THm, TLm);
+				else
 					do_load('{A: 1, X: 1, Y: 0});
-				end
 			end
 			// #endregion
 			// #region JMP

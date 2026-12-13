@@ -42,6 +42,10 @@ Every read-modify-write on memory (ASL ROL LSR ROR INC DEC SLO RLA SRE RRA
 DCP ISC) must also write its target twice, as the NMOS 6502 does: first the
 unchanged value, then the result.
 
+Every indexed instruction (abs,X abs,Y (zp),Y) that crosses a page, or that
+writes, must first read the address it gets before fixing the high byte. On the
+NES that can be a PPU or APU register, which notices.
+
 The program ends when an instruction jumps to itself (e.g. `trap: jmp trap`).
 
 Don't put `:` anywhere in a comment: xa treats it as a statement separator.
@@ -210,6 +214,8 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 
 	trapLaps := 0
 	writes: [dynamic]Bus_Write
+	// The address on the bus in each cycle of the instruction
+	addresses: [dynamic]u16
 	now := 0
 	events: [dynamic]Line_Event
 	// What the last instruction said comes next, and where it was
@@ -260,6 +266,7 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 
 		cycles, stalls := 0, 0
 		clear(&writes)
+		clear(&addresses)
 		for {
 			// The bus outputs now are what this cycle writes to memory
 			if p.mem_rW^ == 0 {
@@ -283,6 +290,7 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 				}
 			}
 			stalled := p.rdy^ == 0 && p.mem_rW^ == 1
+			if !stalled do append(&addresses, p.mem_address^)
 			run_n_cycles(1, top, testMap, vcdOut, &counter, true)
 			cycles += 1
 			now += 1
@@ -319,6 +327,7 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 		if cycleOverride < 0 do cycles -= stalls
 		check_cycles(t, &prog, testMap, pc, nextPc, x, y, cycles, cycleOverride)
 		check_rmw_writes(t, &prog, testMap, pc, writes[:])
+		check_dummy_read(t, &prog, testMap, pc, x, y, addresses[:])
 		if hasExpect {
 			lineExpect.hits += 1
 			run_checks(t, &prog, top, testMap, pc, lineExpect)
@@ -650,6 +659,31 @@ run_checks :: proc(
 	}
 }
 
+// Where an indexed instruction's operand points before and after adding the
+// index. Not ok for the other modes, zero page ones included.
+@(private = "file")
+indexed_address :: proc(testMap: TestMap.TestMap, pc: u16, x, y: u8) -> (base, indexed: u16, ok: bool) {
+	operand := u16(TestMap.readMap(testMap, pc + 1))
+	absolute := operand | u16(TestMap.readMap(testMap, pc + 2)) << 8
+	switch cycle_table[TestMap.readMap(testMap, pc)].mode {
+	case "abx":
+		return absolute, absolute + u16(x), true
+	case "aby":
+		return absolute, absolute + u16(y), true
+	case "izy":
+		pointer :=
+			u16(TestMap.readMap(testMap, operand)) |
+			u16(TestMap.readMap(testMap, (operand + 1) & 0xff)) << 8
+		return pointer, pointer + u16(y), true
+	}
+	return
+}
+
+@(private = "file")
+crosses_page :: proc(a, b: u16) -> bool {
+	return a & 0xff00 != b & 0xff00
+}
+
 @(private = "file")
 check_cycles :: proc(
 	t: ^testing.T,
@@ -671,30 +705,19 @@ check_cycles :: proc(
 		fail(t, "%s: opcode $%02x has no cycle count in %s", asm_location(prog, pc), opcode, CYCLE_TABLE_PATH)
 		return
 	} else if info.variable {
-		operand := u16(TestMap.readMap(testMap, pc + 1))
-		absolute := operand | u16(TestMap.readMap(testMap, pc + 2)) << 8
-		crossed := proc(base: u16, index: u8) -> bool {
-			return base & 0xff00 != (base + u16(index)) & 0xff00
-		}
-		switch info.mode {
-		case "rel":
+		if info.mode == "rel" {
 			if nextPc != pc + 2 {
 				expected += 1
 				why = " (branch taken)"
-				if (pc + 2) & 0xff00 != nextPc & 0xff00 {
+				if crosses_page(pc + 2, nextPc) {
 					expected += 1
 					why = " (branch taken, page crossed)"
 				}
 			}
-		case "abx":
-			if crossed(absolute, x) {expected += 1; why = " (page crossed)"}
-		case "aby":
-			if crossed(absolute, y) {expected += 1; why = " (page crossed)"}
-		case "izy":
-			pointer :=
-				u16(TestMap.readMap(testMap, operand)) |
-				u16(TestMap.readMap(testMap, (operand + 1) & 0xff)) << 8
-			if crossed(pointer, y) {expected += 1; why = " (page crossed)"}
+		} else if base, indexed, ok := indexed_address(testMap, pc, x, y);
+		   ok && crosses_page(base, indexed) {
+			expected += 1
+			why = " (page crossed)"
 		}
 	}
 
@@ -707,6 +730,43 @@ check_cycles :: proc(
 			actual,
 			expected,
 			why,
+		)
+	}
+}
+
+// Indexing adds to the low byte first, and fixes the high byte a cycle later.
+// Reads that cross a page, and all writes, read the unfixed address meanwhile.
+@(private = "file")
+check_dummy_read :: proc(
+	t: ^testing.T,
+	prog: ^Asm_Program,
+	testMap: TestMap.TestMap,
+	pc: u16,
+	x, y: u8,
+	addresses: []u16,
+) {
+	info := cycle_table[TestMap.readMap(testMap, pc)]
+	base, indexed, ok := indexed_address(testMap, pc, x, y)
+	if !ok do return
+	// Reads are the ones whose cycle count depends on crossing a page
+	if info.variable && !crosses_page(base, indexed) do return
+
+	// After the opcode, operand and, for (zp),Y, the pointer
+	cycle := 5 if info.mode == "izy" else 4
+	unfixed := base & 0xff00 | indexed & 0x00ff
+	if len(addresses) <= cycle do return // check_cycles reports it
+	if addresses[cycle - 1] != unfixed || addresses[cycle] != indexed {
+		fail(
+			t,
+			"%s: `%s` should access $%04x then $%04x in cycles %d and %d, but accessed $%04x then $%04x",
+			asm_location(prog, pc),
+			source_of(prog, pc),
+			unfixed,
+			indexed,
+			cycle,
+			cycle + 1,
+			addresses[cycle - 1],
+			addresses[cycle],
 		)
 	}
 }
