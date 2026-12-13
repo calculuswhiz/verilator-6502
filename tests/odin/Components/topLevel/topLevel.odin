@@ -73,7 +73,7 @@ run_n_cycles :: proc(
 }
 
 // Drive the reset signals for the tests. Ends on a half-cycle so we can see the
-// result of the instruction.
+// result of the instruction. startAddress is what the reset vector holds.
 // Returns clock time after done
 reset :: proc(
 	t: ^testing.T,
@@ -81,6 +81,7 @@ reset :: proc(
 	testMap: TestMap.TestMap,
 	vcdOut: VerilatedVcdC.ptr,
 	dumpDuringReset: bool,
+	startAddress: u16 = StandardProgramRomAddr,
 ) -> int {
 	p := ports(top)
 	p.forceReset_n^ = 1
@@ -114,11 +115,11 @@ reset :: proc(
 
 	cycle_clock(top, testMap, vcdOut, &counter, dumpDuringReset)
 	testing.expect_value(t, p.dbg_state_out^, PcState.boot_3)
-	testing.expect_value(t, p.dbg_PC_out^, StandardProgramRomAddr)
+	testing.expect_value(t, p.dbg_PC_out^, startAddress)
 
 	toggle_clock(top, testMap, vcdOut, &counter, dumpDuringReset)
 	testing.expect_value(t, p.dbg_state_out^, PcState.fetch)
-	testing.expect_value(t, p.dbg_PC_out^, StandardProgramRomAddr)
+	testing.expect_value(t, p.dbg_PC_out^, startAddress)
 	// Reset takes 3 off S and sets I
 	testing.expect_value(t, p.dbg_S_out^, 0xfd)
 	testing.expect_value(t, p.dbg_P_out^, 0x24)

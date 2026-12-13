@@ -106,6 +106,22 @@ assemble: $(ASM_PROGS)
 %: ./6502-code/ROM/%.asm
 	xa ./6502-code/ROM/$@.asm -o ./obj_dir/$@.o65
 
+# nestest, a 6502 test ROM by Kevin Horton, and the log of a good run. They aren't
+# ours, so they're downloaded instead of kept here, and checked against a hash.
+NESTEST_URL = https://raw.githubusercontent.com/christopherpow/nes-test-roms/95d8f621ae55cee0d09b91519a8989ae0e64753b/other
+./obj_dir/nestest.nes: NESTEST_SHA = f67d55fd6b3cf0bad1cc85f1df0d739c65b53e79cecb7fea8f77ec0eadab0004
+./obj_dir/nestest.log: NESTEST_SHA = 442c4dd5539c7e88b3fd73c7b732a7eadbd22b47c2cd9e58397ef147f64f6f8f
+./obj_dir/nestest.nes ./obj_dir/nestest.log:
+	mkdir -p $(@D)
+	curl -fsSL --max-time 60 -o $@.tmp $(NESTEST_URL)/$(@F)
+	echo "$(NESTEST_SHA)  $@.tmp" | shasum -a 256 -c -
+	mv $@.tmp $@
+
+# Once downloaded, it also runs with all the other tests
+.PHONY: nestest
+nestest: all ./obj_dir/nestest.nes ./obj_dir/nestest.log
+	odin test ./tests/odin/Components/topLevel -define:ODIN_TEST_NAMES=topLevel.nestest
+
 clean:
 	rm -f obj_dir/*
 

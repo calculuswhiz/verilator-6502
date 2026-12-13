@@ -41,6 +41,12 @@ Tests can also drive the interrupt and RDY lines in a chosen cycle of an instruc
 
 `xa` can't assemble unofficial opcodes, so `#include "./6502-code/unofficial_opcodes.asm"` and write them as macros named after their `PcState`, e.g. `SLO_ZPG($10)` or `ANC_IMMa($80)`.
 
+### nestest
+
+    make nestest
+
+This downloads Kevin Horton's [nestest](https://www.nesdev.org/wiki/Emulator_tests) ROM and the log of a good run into `obj_dir`, then compares the registers and cycle count with the log before every instruction. It covers every official opcode except BRK and CLI, and most unofficial ones, but no interrupts. The ROM isn't part of this repo. Once downloaded, it runs with the other tests too; until then they skip it with a warning.
+
 ## Structure
 
 - odin testbenches are in `tests/odin`.
