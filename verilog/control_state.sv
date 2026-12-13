@@ -120,6 +120,10 @@ module control_state
 	endfunction
 
 	always_ff @(negedge clk) begin
+		// Reported once, after `case (state)`. Verilator copies the default into
+		// every branch that reaches it, and each copy of a message with
+		// state.name() costs time on every clock edge, printed or not.
+		automatic logic unhandled_state = 0;
 		let ir_opcode = opcode_state(IR_in);
 		if (is_opcode_state(state))
 			next_state <= after_opcode();
@@ -272,10 +276,13 @@ module control_state
 				next_state <= ERROR;
 			end
 			default: begin
-				$display("State Error Encountered. %d", state.name());
+				unhandled_state = 1;
 				next_state <= ERROR;
 			end
 		endcase
+
+		if (unhandled_state)
+			$display("State Error Encountered. %d", state.name());
 	end
 
 	always_ff @(posedge clk) begin
