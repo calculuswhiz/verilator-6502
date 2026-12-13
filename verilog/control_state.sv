@@ -60,7 +60,7 @@ module control_state
 	function automatic cpu_state_t after_opcode();
 		case (current.mode)
 			mode_none: begin
-				$display("State Error Encountered. %d", state.name());
+				$display("State Error Encountered. %s", state.name());
 				return ERROR;
 			end
 			// A page cross redoes the read at the fixed address. (zp),Y stores
@@ -282,7 +282,7 @@ module control_state
 		endcase
 
 		if (unhandled_state)
-			$display("State Error Encountered. %d", state.name());
+			$display("State Error Encountered. %s", state.name());
 	end
 
 	always_ff @(posedge clk) begin
