@@ -5,7 +5,7 @@ package opcode_info_pkg;
 
 	// How an opcode reaches its operand. Accumulator ops count as implied.
 	typedef enum logic [3:0] {
-		mode_none, // Not implemented: JAM and the unstable SHA/SHX/SHY/TAS/LAS
+		mode_none, // Jams the CPU: JAM and the unstable ANE/SHA/SHX/SHY/TAS/LAS
 		mode_imp, mode_imm, mode_rel,
 		mode_zpg, mode_zpx, mode_zpy,
 		mode_abs, mode_abx, mode_aby, mode_ind,
@@ -166,7 +166,7 @@ package opcode_info_pkg;
 			8'h88: return '{mode_imp, access_none, 8'h00}; // DEY imp
 			8'h89: return '{mode_imm, access_none, 8'h00}; // NOP imm
 			8'h8a: return '{mode_imp, access_none, 8'h00}; // TXA imp
-			8'h8b: return '{mode_imm, access_none, 8'h00}; // ANE imm
+			8'h8b: return '{mode_none, access_none, 8'h00}; // ANE imm
 			8'h8c: return '{mode_abs, access_write, 8'h00}; // STY abs
 			8'h8d: return '{mode_abs, access_write, 8'h00}; // STA abs
 			8'h8e: return '{mode_abs, access_write, 8'h00}; // STX abs

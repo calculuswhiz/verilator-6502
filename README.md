@@ -75,10 +75,10 @@ Implemented and tested, matching the NMOS 6502 in the Ricoh 2A03/2A07 (no decima
 - SLO, RLA, SRE, RRA, DCP, ISC in every addressing mode (`unofficial_rmw.test.asm`)
 - NOP in every addressing mode (`unofficial_nop.test.asm`)
 - LAX and SAX in every addressing mode except LAX #imm (`unofficial_imm.test.asm`, `unofficial_lax_sax.test.asm`)
+- KIL, which jams the CPU until reset (`jam_tests.odin`). `dbg_jammed` goes high so that an emulator can tell.
 
 Reference: https://www.oxyron.de/html/opcodes02.html
 
 ## Left to implement
 
-- The unstable opcodes are deliberately left out: XAA, LAS, AHX (SHA), SHX, SHY, TAS. LAX #imm is decoded as A = X = imm but not tested, since real chips differ.
-- KIL isn't decoded; it stops the simulation, as do the unstable opcodes above other than LAX #imm.
+- The unstable opcodes are deliberately left out: XAA, LAS, AHX (SHA), SHX, SHY, TAS. They jam the CPU, like KIL. LAX #imm is decoded as A = X = imm but not tested, since real chips differ.

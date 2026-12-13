@@ -725,8 +725,6 @@ module control_signal
 				fetchAddressOpcode();
 				do_load('{A: 1, X: 1, Y: 0});
 			end
-			XAA_IMM: 
-				$error("XAA is not supported");
 			AXS_IMM: begin
 				fetchAddressOpcode();
 				do_axs();
@@ -1001,6 +999,12 @@ module control_signal
 				ctl.PCL_ld = 1;
 			end
 			// #endregion JMP
+			// Reads $ffff forever, as the 6502 does
+			JAMMED: begin
+				setReadMem();
+				setMemBusSource(IRQH, IRQL);
+				ctl.IRQLmux_sel = irqlSel_ff;
+			end
 			default: unhandled_state = 1;
 		endcase
 

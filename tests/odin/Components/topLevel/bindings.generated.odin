@@ -31,6 +31,7 @@ VtopLevel_Ports :: struct {
 	dbg_state_out: ^u16, // output [11:0]
 	dbg_sync:      ^u8, // output [0:0]
 	dbg_interrupt: ^u8, // output [0:0]
+	dbg_jammed:    ^u8, // output [0:0]
 }
 
 @(default_calling_convention = "c", link_prefix = "VtopLevel_")

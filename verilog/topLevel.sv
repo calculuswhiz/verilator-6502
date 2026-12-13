@@ -36,7 +36,10 @@ module topLevel
 	output cpu_state_t dbg_state_out,
 	output dbg_sync,
 	// High with dbg_sync when an interrupt replaces the instruction at PC
-	output dbg_interrupt
+	output dbg_interrupt,
+	// The CPU ran KIL, or an unstable opcode that isn't implemented, and is
+	// stuck until reset
+	output dbg_jammed
 );
 
 	// #region Internal Signals
@@ -87,6 +90,7 @@ module topLevel
 	assign dbg_PC_out = PC_out;
 	assign dbg_D_out = D_out;
 	assign dbg_T_out = T_out;
+	assign dbg_jammed = dbg_state_out == JAMMED;
 
 	/* verilator lint_off UNOPTFLAT */
 	wire [7:0] Smux_out, Amux_out;
