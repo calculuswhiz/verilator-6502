@@ -34,9 +34,10 @@ Each program in `6502-code/ROM/*.test.asm` states its expected results in its ow
 
 Every instruction's cycle count is also checked against `scripts/6502_opcode_cycles.csv`. Failures point at the source line, e.g. `6502-code/ROM/stack.test.asm:12: `pha`: [$01ff] expected $ff, got $00`. To add a program, write the `.asm` (end it with `trap: jmp trap`) and add a one-line test to `tests/odin/Components/topLevel/asm_tests.odin`. The full syntax is at the top of `asm_runner.odin`.
 
-Tests can also drive the interrupt lines in a chosen cycle of an instruction, and say which interrupt follows it:
+Tests can also drive the interrupt and RDY lines in a chosen cycle of an instruction, and say which interrupt follows it:
 
     nop               ; expect irq@1 irq_off@2 int=IRQ
+    nop               ; expect stall@2 resume@5 cycles=5
 
 `xa` can't assemble unofficial opcodes, so `#include "./6502-code/unofficial_opcodes.asm"` and write them as macros named after their `PcState`, e.g. `SLO_ZPG($10)` or `ANC_IMMa($80)`.
 
@@ -58,6 +59,14 @@ Reset sets I and takes 3 off S, so S is `$fd` after power-on. It takes 3 cycles,
 
 Reference: https://www.nesdev.org/wiki/CPU_interrupts
 
+## Stalling the CPU
+
+While `rdy` is low the CPU repeats a read cycle instead of finishing it, so nothing inside it changes. It ignores `rdy` during writes, as the NMOS 6502 does, so it is stalled when `rdy` is 0 and `mem_rW` is 1. Tie `rdy` to 1 if you don't use it.
+
+For DMA like the NES's, pull `rdy` low, wait for `mem_rW` to be 1, and the bus is yours from that cycle until you raise `rdy` again. The CPU keeps driving `mem_address` with the address it's waiting to read, so select your own address outside it. What's on `mem_rData` meanwhile doesn't matter.
+
+Set `rdy`, `nmi_n` and `irq_n` for a cycle before `clk` falls in it, and keep them until it next rises.
+
 ## Unofficial opcodes
 
 Implemented and tested, matching the NMOS 6502 in the Ricoh 2A03/2A07 (no decimal mode):
@@ -73,4 +82,3 @@ Reference: https://www.oxyron.de/html/opcodes02.html
 
 - The unstable opcodes are deliberately left out: XAA, LAS, AHX (SHA), SHX, SHY, TAS. LAX #imm is decoded as A = X = imm but not tested, since real chips differ.
 - KIL isn't decoded; it stops the simulation, as do the unstable opcodes above other than LAX #imm.
-- There is no RDY input yet, so nothing can stall the CPU (the NES needs this for sprite and DMC DMA).

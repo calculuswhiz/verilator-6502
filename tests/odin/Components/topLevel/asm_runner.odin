@@ -15,16 +15,18 @@ time it executes. Supported checks (separate with spaces or commas):
 	P=            flag letters from NV-BDIZC that are set (`-` for none), or a
 	              number for the whole byte. Bit 5 is always 1 and implied.
 	[addr]=       memory byte
-	cycles=       cycle count for this instruction
+	cycles=       cycle count for this instruction, with any stalled cycles
 	int=          NMI or IRQ: that interrupt is taken right after this
 	              instruction. Without it, no interrupt may be taken.
 
-These don't check anything, but drive the interrupt lines. N counts cycles from
-1, this instruction's opcode fetch, and may run past its end:
+These don't check anything, but drive the interrupt and RDY lines. N counts
+cycles from 1, this instruction's opcode fetch, and may run past its end:
 
 	nmi@N         NMI low during cycle N only
 	irq@N         IRQ low from cycle N on
 	irq_off@N     IRQ high from cycle N on
+	stall@N       RDY low from cycle N on, so the CPU stops at its next read
+	resume@N      RDY high from cycle N on
 
 The runner checks each interrupt itself: 7 cycles, the return address and P
 (with B clear) pushed, I set, and the right vector loaded.
@@ -33,7 +35,8 @@ Values are $hex, %binary, decimal, or a label (optionally label+n / label-n).
 
 Every instruction's cycle count is checked against the opcode table
 (scripts/6502_opcode_cycles.csv), including branch-taken and page-cross
-penalties, so `cycles=` is only needed to override that.
+penalties and cycles stalled by RDY, so `cycles=` is only needed to override
+that.
 
 Every read-modify-write on memory (ASL ROL LSR ROR INC DEC SLO RLA SRE RRA
 DCP ISC) must also write its target twice, as the NMOS 6502 does: first the
@@ -66,9 +69,12 @@ ROM_DIR :: "6502-code/ROM/"
 OUT_DIR :: "./obj_dir/"
 @(private = "file")
 CYCLE_TABLE_PATH :: "./scripts/6502_opcode_cycles.csv"
-// Longest real instruction is 8 cycles; anything past this is a hang.
+// Longest real instruction is 8 cycles; anything past this is a hang. Stalled
+// cycles don't count.
 @(private = "file")
 MAX_INSTRUCTION_CYCLES :: 16
+@(private = "file")
+MAX_STALLED_CYCLES :: 1_000
 @(private = "file")
 MAX_INSTRUCTIONS :: 10_000
 // Extra trips around the final `jmp trap` so waveforms don't end abruptly.
@@ -89,6 +95,8 @@ Check_Kind :: enum {
 	Nmi_Pulse,
 	Irq_Low,
 	Irq_High,
+	Rdy_Low,
+	Rdy_High,
 }
 
 @(private = "file")
@@ -244,13 +252,13 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 				#partial switch c.kind {
 				case .Int:
 					expectedInt = Interrupt(c.value)
-				case .Nmi_Pulse, .Irq_Low, .Irq_High:
+				case .Nmi_Pulse, .Irq_Low, .Irq_High, .Rdy_Low, .Rdy_High:
 					append(&events, Line_Event{now + c.value - 1, c.kind})
 				}
 			}
 		}
 
-		cycles := 0
+		cycles, stalls := 0, 0
 		clear(&writes)
 		for {
 			// The bus outputs now are what this cycle writes to memory
@@ -268,13 +276,20 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 					p.irq_n^ = 0
 				case .Irq_High:
 					p.irq_n^ = 1
+				case .Rdy_Low:
+					p.rdy^ = 0
+				case .Rdy_High:
+					p.rdy^ = 1
 				}
 			}
+			stalled := p.rdy^ == 0 && p.mem_rW^ == 1
 			run_n_cycles(1, top, testMap, vcdOut, &counter, true)
 			cycles += 1
 			now += 1
-			if p.dbg_sync^ == 1 do break
-			if cycles >= MAX_INSTRUCTION_CYCLES {
+			if stalled do stalls += 1
+			// A stalled opcode fetch is still at its own sync
+			if p.dbg_sync^ == 1 && !stalled do break
+			if cycles - stalls >= MAX_INSTRUCTION_CYCLES || stalls >= MAX_STALLED_CYCLES {
 				fail(
 					t,
 					"%s: `%s` never finished (no opcode fetch after %d cycles, state=$%03x)",
@@ -289,7 +304,7 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 
 		nextPc := p.dbg_PC_out^
 		if interrupted {
-			check_interrupt(t, &prog, testMap, lastPc, takenInt, pc, s, flags, p.dbg_P_out^, nextPc, cycles, writes[:])
+			check_interrupt(t, &prog, testMap, lastPc, takenInt, pc, s, flags, p.dbg_P_out^, nextPc, cycles - stalls, writes[:])
 			expectedInt = .None
 			continue
 		}
@@ -300,6 +315,8 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 				if c.kind == .Cycles do cycleOverride = c.value
 			}
 		}
+		// `cycles=` counts the stalled ones. The table doesn't know about them.
+		if cycleOverride < 0 do cycles -= stalls
 		check_cycles(t, &prog, testMap, pc, nextPc, x, y, cycles, cycleOverride)
 		check_rmw_writes(t, &prog, testMap, pc, writes[:])
 		if hasExpect {
@@ -461,6 +478,10 @@ parse_check :: proc(prog: ^Asm_Program, tok: string) -> (c: Check, ok: bool) {
 			c.kind = .Irq_Low
 		case "irq_off":
 			c.kind = .Irq_High
+		case "stall":
+			c.kind = .Rdy_Low
+		case "resume":
+			c.kind = .Rdy_High
 		case:
 			return
 		}
@@ -614,7 +635,7 @@ run_checks :: proc(
 			if int(got) == c.value do continue
 			name = fmt.tprintf("[$%04x]", c.addr)
 			expected, actual = fmt.tprintf("$%02x", c.value), fmt.tprintf("$%02x", got)
-		case .Cycles, .Int, .Nmi_Pulse, .Irq_Low, .Irq_High:
+		case .Cycles, .Int, .Nmi_Pulse, .Irq_Low, .Irq_High, .Rdy_Low, .Rdy_High:
 			continue // handled by run_asm_test
 		}
 		fail(

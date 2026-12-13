@@ -14,6 +14,7 @@ VtopLevel_Ports :: struct {
 	forceReset_n:  ^u8, // input [0:0]
 	nmi_n:         ^u8, // input [0:0]
 	irq_n:         ^u8, // input [0:0]
+	rdy:           ^u8, // input [0:0]
 	mem_rData:     ^u8, // input [7:0]
 	mem_rW:        ^u8, // output [0:0]
 	mem_wData:     ^u8, // output [7:0]

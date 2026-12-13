@@ -12,6 +12,8 @@ module control_state
 	/* verilator lint_on UNUSEDSIGNAL */
 	input page_invalid_state_t page_invalid_state,
 
+	input stall,
+
 	input logic [7:0] next_state_path,
 	input [7:0] mem_data,
 
@@ -106,7 +108,9 @@ module control_state
 					mode_xid: return XID_1;
 					mode_idy: return IDY_1;
 					default: begin
-						$error(
+						// What a stalled fetch reads isn't used. DMA may
+						// have put anything on the bus.
+						if (~stall) $error(
 							"Invalid no-branch state %x in %s. Mem: %x, IR: %x",
 							next_state_path,
 							state.name(),
@@ -286,7 +290,10 @@ module control_state
 	end
 
 	always_ff @(posedge clk) begin
-		state <= ~forceReset_n ? boot_1 : next_state;
+		if (~forceReset_n)
+			state <= boot_1;
+		else if (~stall)
+			state <= next_state;
 	end
 
 endmodule

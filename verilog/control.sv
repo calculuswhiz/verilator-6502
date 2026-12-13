@@ -9,6 +9,7 @@ module control
 
 	input nmi_n,
 	input irq_n,
+	input rdy,
 
 	input p_flags_t P_in,
 	input [7:0] IR_in,
@@ -34,6 +35,9 @@ module control
 
 	// Source select. IR_out or mem_data.
 	logic [7:0] next_state_path;
+
+	// This cycle will be repeated, so nothing may change at its end
+	logic stall;
 
 	logic take_interrupt, in_interrupt, use_nmi_vector;
 

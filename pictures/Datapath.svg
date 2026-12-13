@@ -46,7 +46,7 @@
 <text x="660" y="152" class="lgd">mem_rData also goes to CTL, to decode the next opcode early.</text>
 <rect class="ctlbox" x="1280.7" y="34" width="640.0" height="118"/>
 <text x="1600.7" y="74" class="name" text-anchor="middle">CTL</text>
-<text x="1600.7" y="100" class="ctl2" text-anchor="middle">in: IR, P, ALU flags and A-input sign, mem_rData (next opcode)</text>
+<text x="1600.7" y="100" class="ctl2" text-anchor="middle">in: IR, P, ALU flags and A-input sign, mem_rData (next opcode), NMI, IRQ, RDY</text>
 <text x="1600.7" y="118" class="ctl2" text-anchor="middle">out: every *_ld *_inc *_dec *_en *_sel, aluop, b_invert, C_in, P_B,</text>
 <text x="1600.7" y="136" class="ctl2" text-anchor="middle">mem_rW, ctl_pvect, ctl_irvect, DH_rst_n, PC_reset_n</text>
 <polygon class="mux" points="458.2,398.0 480.2,406.8 480.2,433.2 458.2,442.0"/>

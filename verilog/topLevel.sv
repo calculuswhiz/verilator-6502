@@ -10,6 +10,10 @@ module topLevel
 	// Sampled on the rising edge of clk, which ends a cycle.
 	input nmi_n,
 	input irq_n,
+	// While low, the CPU repeats a read cycle instead of finishing it. Writes
+	// finish anyway, as on the NMOS 6502. Tie it to 1 if unused. Sampled with
+	// the interrupts, so the CPU is stalled when ~rdy & mem_rW.
+	input rdy,
 
 	input [7:0] mem_rData,
 	output mem_rW,

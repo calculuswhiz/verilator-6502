@@ -6,6 +6,8 @@
 // - The lines are sampled at the end of every cycle, and the CPU acts on what
 //   they were at the end of an instruction's second-to-last cycle. CLI, SEI
 //   and PLP change I after that, so they take effect one instruction late.
+// - A stalled cycle doesn't end, so only the last try of it counts. The lines
+//   are still sampled meanwhile.
 // - A taken branch doesn't look again in its extra cycle, unless it crosses a
 //   page.
 // - BRK and interrupts don't look at all, so a handler's first instruction
@@ -24,6 +26,8 @@ module interrupts
 	input irq_disable,
 
 	input cpu_state_t state,
+	// The state is about to run again
+	input stall,
 	// The state is fetching an opcode
 	input sync,
 
@@ -54,7 +58,8 @@ module interrupts
 			use_nmi_vector <= 0;
 		end
 		else begin
-			// The vector is settled just before it's read
+			// The vector is settled just before it's read. (This is a write
+			// cycle, so it never stalls.)
 			if (state == BRK_IMP_4) begin
 				use_nmi_vector <= nmi_pending;
 				nmi_pending <= 0;
@@ -63,12 +68,12 @@ module interrupts
 			if (nmi_n_held & ~nmi_n)
 				nmi_pending <= 1;
 
-			if (sync)
+			if (sync & ~stall)
 				in_interrupt <= take_interrupt;
 
 			// This runs at the end of the state, and the next fetch uses the
 			// result. `detected` is the lines one cycle earlier.
-			case (state)
+			if (~stall) case (state)
 				BRK_IMP: take_interrupt <= 0;
 				// Branch taken: keep what BRANCH saw
 				BRANCH_CHECK: if (sync) take_interrupt <= detected;

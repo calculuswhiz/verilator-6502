@@ -13,6 +13,7 @@ module control_signal
 	input [7:0] mem_data,
 
 	input cpu_state_t state,
+	input rdy,
 
 	// See interrupts.sv
 	input take_interrupt,
@@ -27,6 +28,7 @@ module control_signal
 	output ctl_t ctl,
 	/* verilator lint_on UNOPTFLAT */
 
+	output logic stall,
 	output page_invalid_state_t page_invalid_state,
 	output logic [7:0] next_state_path
 );
@@ -328,8 +330,10 @@ module control_signal
 	page_invalid_state_t page_held = page_normal;
 	/* verilator lint_on PROCASSINIT */
 
-	always_ff @(posedge clk)
-		page_held <= page_invalid_state;
+	always_ff @(posedge clk) begin
+		if (~stall)
+			page_held <= page_invalid_state;
+	end
 
 	always_comb begin
 		ctl_pvect = P_in;
@@ -1040,6 +1044,18 @@ module control_signal
 			TLm: ctl.TLm_en = 1;
 			IRQL: ctl.IRQL_en = 1;
 		endcase
+
+		// RDY only holds up reads. A stalled cycle keeps driving the buses, but
+		// changes no register, so it can run again.
+		stall = ~rdy & ctl.mem_rW;
+		if (stall) begin
+			{ctl.X_ld, ctl.Y_ld, ctl.A_ld, ctl.P_ld, ctl.IR_ld} = '0;
+			{ctl.S_ld, ctl.S_inc, ctl.S_dec} = '0;
+			{ctl.PCL_ld, ctl.PCH_ld, ctl.PCL_inc, ctl.PCH_inc, ctl.PCH_dec} = '0;
+			{ctl.DL_ld, ctl.DH_ld, ctl.DL_inc, ctl.DH_inc, ctl.DH_dec} = '0;
+			{ctl.TL_ld, ctl.TH_ld, ctl.TH_inc} = '0;
+			ctl.DH_rst_n = 1;
+		end
 
 		// The buses OR their drivers together, so at most one may be enabled.
 		data_enable_check: assert ($onehot0(data_bus_enables))

@@ -39,6 +39,9 @@ asm_irq_held :: proc(t: ^testing.T) {run_asm_test(t, "irq_held")}
 asm_nmi_late :: proc(t: ^testing.T) {run_asm_test(t, "nmi_late")}
 
 @(test)
+asm_rdy :: proc(t: ^testing.T) {run_asm_test(t, "rdy")}
+
+@(test)
 asm_flags_branch :: proc(t: ^testing.T) {run_asm_test(t, "flags_branch")}
 
 @(test)
