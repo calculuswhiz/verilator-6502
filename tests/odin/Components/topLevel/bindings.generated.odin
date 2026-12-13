@@ -12,6 +12,8 @@ VtopLevel :: distinct rawptr
 VtopLevel_Ports :: struct {
 	clk:           ^u8, // input [0:0]
 	forceReset_n:  ^u8, // input [0:0]
+	nmi_n:         ^u8, // input [0:0]
+	irq_n:         ^u8, // input [0:0]
 	mem_rData:     ^u8, // input [7:0]
 	mem_rW:        ^u8, // output [0:0]
 	mem_wData:     ^u8, // output [7:0]
@@ -27,6 +29,7 @@ VtopLevel_Ports :: struct {
 	dbg_PC_out:    ^u16, // output [15:0]
 	dbg_state_out: ^u16, // output [11:0]
 	dbg_sync:      ^u8, // output [0:0]
+	dbg_interrupt: ^u8, // output [0:0]
 }
 
 @(default_calling_convention = "c", link_prefix = "VtopLevel_")

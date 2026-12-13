@@ -7,6 +7,7 @@
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
   lda #%11000000
   sta $10
   lda #%01000000

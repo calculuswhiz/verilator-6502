@@ -9,6 +9,7 @@
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
 
   ; Branch cycles are spelled out so a wrong branch decision fails here.
   ; 2 = not taken, 3 = taken, 4 = taken across a page.

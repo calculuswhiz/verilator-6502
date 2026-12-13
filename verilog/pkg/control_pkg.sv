@@ -77,9 +77,11 @@ package control_pkg;
 		irSel_ctl_irvect = 1 
 	} ir_mux_src_t;
 
-	typedef enum logic { 
-		irqlSel_fe = 0, 
-		irqlSel_ff = 1 
+	typedef enum logic [1:0] {
+		irqlSel_fe = 0,
+		irqlSel_ff = 1,
+		irqlSel_fa = 2,
+		irqlSel_fb = 3
 	} irql_mux_src_t;
 
 	typedef enum {
@@ -145,6 +147,8 @@ package control_pkg;
 
 		cpu_pkg::aluop_t aluop;
 		logic b_invert;
+		// B in the copy of P that gets pushed
+		logic P_B;
 		// The ALU's carry in
 		logic C_ctl;
 

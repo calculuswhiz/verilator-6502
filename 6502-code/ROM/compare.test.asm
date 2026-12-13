@@ -61,6 +61,7 @@ end_mmio:
 ; Test CMP, CPX, CPY
 
 start_program_ROM:
+  cli               ; Reset sets I
 
   ; Immediate
 

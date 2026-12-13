@@ -77,6 +77,8 @@ reset :: proc(
 ) -> int {
 	p := ports(top)
 	p.forceReset_n^ = 1
+	p.nmi_n^ = 1
+	p.irq_n^ = 1
 	p.clk^ = 0
 	eval(top)
 	counter := 0
@@ -109,6 +111,9 @@ reset :: proc(
 	toggle_clock(top, testMap, vcdOut, &counter, dumpDuringReset)
 	testing.expect_value(t, p.dbg_state_out^, PcState.fetch)
 	testing.expect_value(t, p.dbg_PC_out^, StandardProgramRomAddr)
+	// Reset takes 3 off S and sets I
+	testing.expect_value(t, p.dbg_S_out^, 0xfd)
+	testing.expect_value(t, p.dbg_P_out^, 0x24)
 
 	return counter
 }

@@ -34,6 +34,10 @@ Each program in `6502-code/ROM/*.test.asm` states its expected results in its ow
 
 Every instruction's cycle count is also checked against `scripts/6502_opcode_cycles.csv`. Failures point at the source line, e.g. `6502-code/ROM/stack.test.asm:12: `pha`: [$01ff] expected $ff, got $00`. To add a program, write the `.asm` (end it with `trap: jmp trap`) and add a one-line test to `tests/odin/Components/topLevel/asm_tests.odin`. The full syntax is at the top of `asm_runner.odin`.
 
+Tests can also drive the interrupt lines in a chosen cycle of an instruction, and say which interrupt follows it:
+
+    nop               ; expect irq@1 irq_off@2 int=IRQ
+
 `xa` can't assemble unofficial opcodes, so `#include "./6502-code/unofficial_opcodes.asm"` and write them as macros named after their `PcState`, e.g. `SLO_ZPG($10)` or `ANC_IMMa($80)`.
 
 ## Structure
@@ -44,12 +48,23 @@ Every instruction's cycle count is also checked against `scripts/6502_opcode_cyc
 - All compiled objects go in the `obj_dir` folder (run `make` first)
 - Test 6502 programs go in the `6502-code` folder
 
+## Interrupts and reset
+
+`nmi_n` and `irq_n` are inputs to `topLevel`, active low like the 6502's pins. Tie them to 1 if you don't use them. They are sampled on the rising edge of `clk`, which ends a cycle. NMI is taken once per falling edge, and IRQ for as long as its line is low and I is clear.
+
+The timing follows the NMOS 6502, including the late effect of CLI, SEI and PLP, the rules for branches, and an NMI taking over the vector of a BRK or IRQ. `verilog/interrupts.sv` has the details.
+
+Reset sets I and takes 3 off S, so S is `$fd` after power-on. It takes 3 cycles, not the 6502's 7.
+
+Reference: https://www.nesdev.org/wiki/CPU_interrupts
+
 ## Unofficial opcodes
 
 Implemented and tested, matching the NMOS 6502 in the Ricoh 2A03/2A07 (no decimal mode):
 
 - ANC, ALR, ARR, AXS, SBC `$eb` (`unofficial_imm.test.asm`)
 - SLO, RLA, SRE, RRA, DCP, ISC in every addressing mode (`unofficial_rmw.test.asm`)
+- NOP in every addressing mode (`unofficial_nop.test.asm`)
 - LAX and SAX in every addressing mode except LAX #imm (`unofficial_imm.test.asm`, `unofficial_lax_sax.test.asm`)
 
 Reference: https://www.oxyron.de/html/opcodes02.html
@@ -57,4 +72,5 @@ Reference: https://www.oxyron.de/html/opcodes02.html
 ## Left to implement
 
 - The unstable opcodes are deliberately left out: XAA, LAS, AHX (SHA), SHX, SHY, TAS. LAX #imm is decoded as A = X = imm but not tested, since real chips differ.
-- The unofficial NOPs and KIL aren't decoded yet; they send the CPU to its ERROR state.
+- KIL isn't decoded; it stops the simulation, as do the unstable opcodes above other than LAX #imm.
+- There is no RDY input yet, so nothing can stall the CPU (the NES needs this for sprite and DMC DMA).

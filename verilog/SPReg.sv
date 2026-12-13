@@ -9,7 +9,7 @@ module SPReg (
 	output [7:0] out
 );
 
-// Power-on value. Reset doesn't change S, as on the 6502.
+// Power-on value. Boot then takes 3 off it, leaving $fd.
 /* verilator lint_off PROCASSINIT */
 logic [7:0] data = 8'h00;
 /* verilator lint_on PROCASSINIT */

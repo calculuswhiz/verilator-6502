@@ -16,6 +16,18 @@ time it executes. Supported checks (separate with spaces or commas):
 	              number for the whole byte. Bit 5 is always 1 and implied.
 	[addr]=       memory byte
 	cycles=       cycle count for this instruction
+	int=          NMI or IRQ: that interrupt is taken right after this
+	              instruction. Without it, no interrupt may be taken.
+
+These don't check anything, but drive the interrupt lines. N counts cycles from
+1, this instruction's opcode fetch, and may run past its end:
+
+	nmi@N         NMI low during cycle N only
+	irq@N         IRQ low from cycle N on
+	irq_off@N     IRQ high from cycle N on
+
+The runner checks each interrupt itself: 7 cycles, the return address and P
+(with B clear) pushed, I set, and the right vector loaded.
 
 Values are $hex, %binary, decimal, or a label (optionally label+n / label-n).
 
@@ -73,6 +85,24 @@ Check_Kind :: enum {
 	PC,
 	Mem,
 	Cycles,
+	Int,
+	Nmi_Pulse,
+	Irq_Low,
+	Irq_High,
+}
+
+@(private = "file")
+Interrupt :: enum {
+	None,
+	NMI,
+	IRQ,
+}
+
+// An interrupt line change at a cycle of the whole run
+@(private = "file")
+Line_Event :: struct {
+	cycle: int,
+	kind:  Check_Kind,
 }
 
 @(private = "file")
@@ -172,6 +202,11 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 
 	trapLaps := 0
 	writes: [dynamic]Bus_Write
+	now := 0
+	events: [dynamic]Line_Event
+	// What the last instruction said comes next, and where it was
+	expectedInt := Interrupt.None
+	lastPc := p.dbg_PC_out^
 	for _ in 0 ..< MAX_INSTRUCTIONS {
 		pc := p.dbg_PC_out^
 		if p.dbg_sync^ != 1 {
@@ -179,6 +214,41 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 			return
 		}
 		x, y := p.dbg_X_out^, p.dbg_Y_out^
+		s, flags := p.dbg_S_out^, p.dbg_P_out^
+
+		interrupted := p.dbg_interrupt^ == 1
+		if interrupted != (expectedInt != .None) {
+			fail(
+				t,
+				"%s: `%s`: expected interrupt %v next, but %s",
+				asm_location(&prog, lastPc),
+				source_of(&prog, lastPc),
+				expectedInt,
+				"one was taken" if interrupted else "none was taken",
+			)
+			return
+		}
+
+		lineExpect: ^Line_Expect
+		hasExpect := false
+		if line, ok := prog.addr_to_line[pc]; ok && !interrupted {
+			lineExpect, hasExpect = prog.expects[line]
+		}
+		takenInt := expectedInt
+		if !interrupted {
+			expectedInt = .None
+			lastPc = pc
+		}
+		if hasExpect {
+			for c in lineExpect.checks {
+				#partial switch c.kind {
+				case .Int:
+					expectedInt = Interrupt(c.value)
+				case .Nmi_Pulse, .Irq_Low, .Irq_High:
+					append(&events, Line_Event{now + c.value - 1, c.kind})
+				}
+			}
+		}
 
 		cycles := 0
 		clear(&writes)
@@ -188,8 +258,21 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 				addr := p.mem_address^
 				append(&writes, Bus_Write{addr, p.mem_wData^, TestMap.readMap(testMap, addr)})
 			}
+			p.nmi_n^ = 1
+			for e in events {
+				if e.cycle != now do continue
+				#partial switch e.kind {
+				case .Nmi_Pulse:
+					p.nmi_n^ = 0
+				case .Irq_Low:
+					p.irq_n^ = 0
+				case .Irq_High:
+					p.irq_n^ = 1
+				}
+			}
 			run_n_cycles(1, top, testMap, vcdOut, &counter, true)
 			cycles += 1
+			now += 1
 			if p.dbg_sync^ == 1 do break
 			if cycles >= MAX_INSTRUCTION_CYCLES {
 				fail(
@@ -205,10 +288,10 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 		}
 
 		nextPc := p.dbg_PC_out^
-		lineExpect: ^Line_Expect
-		hasExpect := false
-		if line, ok := prog.addr_to_line[pc]; ok {
-			lineExpect, hasExpect = prog.expects[line]
+		if interrupted {
+			check_interrupt(t, &prog, testMap, lastPc, takenInt, pc, s, flags, p.dbg_P_out^, nextPc, cycles, writes[:])
+			expectedInt = .None
+			continue
 		}
 
 		cycleOverride := -1
@@ -370,6 +453,21 @@ load_expectations :: proc(t: ^testing.T, prog: ^Asm_Program) -> bool {
 
 @(private = "file")
 parse_check :: proc(prog: ^Asm_Program, tok: string) -> (c: Check, ok: bool) {
+	if at := strings.index_byte(tok, '@'); at > 0 {
+		switch tok[:at] {
+		case "nmi":
+			c.kind = .Nmi_Pulse
+		case "irq":
+			c.kind = .Irq_Low
+		case "irq_off":
+			c.kind = .Irq_High
+		case:
+			return
+		}
+		c.value = parse_value(prog, tok[at + 1:]) or_return
+		return c, c.value >= 1
+	}
+
 	eq := strings.index_byte(tok, '=')
 	if eq <= 0 do return
 	key, val := tok[:eq], tok[eq + 1:]
@@ -382,6 +480,14 @@ parse_check :: proc(prog: ^Asm_Program, tok: string) -> (c: Check, ok: bool) {
 	}
 
 	switch strings.to_upper(key, context.temp_allocator) {
+	case "INT":
+		switch val {
+		case "NMI":
+			return {kind = .Int, value = int(Interrupt.NMI)}, true
+		case "IRQ":
+			return {kind = .Int, value = int(Interrupt.IRQ)}, true
+		}
+		return
 	case "A":
 		c.kind = .A
 	case "X":
@@ -508,8 +614,8 @@ run_checks :: proc(
 			if int(got) == c.value do continue
 			name = fmt.tprintf("[$%04x]", c.addr)
 			expected, actual = fmt.tprintf("$%02x", c.value), fmt.tprintf("$%02x", got)
-		case .Cycles:
-			continue // checked in check_cycles
+		case .Cycles, .Int, .Nmi_Pulse, .Irq_Low, .Irq_High:
+			continue // handled by run_asm_test
 		}
 		fail(
 			t,
@@ -581,6 +687,55 @@ check_cycles :: proc(
 			expected,
 			why,
 		)
+	}
+}
+
+// An interrupt pushes PC and P, sets I and jumps through its vector.
+// `lastPc` is the instruction it came after, for the failure messages.
+@(private = "file")
+check_interrupt :: proc(
+	t: ^testing.T,
+	prog: ^Asm_Program,
+	testMap: TestMap.TestMap,
+	lastPc: u16,
+	kind: Interrupt,
+	pc: u16,
+	s, flags, flagsAfter: u8,
+	nextPc: u16,
+	cycles: int,
+	writes: []Bus_Write,
+) {
+	location := asm_location(prog, lastPc)
+	if cycles != 7 do fail(t, "%s: the %v after it took %d cycles, expected 7", location, kind, cycles)
+
+	vector: u16 = 0xfffa if kind == .NMI else 0xfffe
+	target := u16(TestMap.readMap(testMap, vector)) | u16(TestMap.readMap(testMap, vector + 1)) << 8
+	if nextPc != target {
+		fail(t, "%s: the %v after it went to $%04x, expected $%04x", location, kind, nextPc, target)
+	}
+	if flagsAfter != flags | 0x04 {
+		fail(t, "%s: the %v after it left P = %s", location, kind, format_flags(flagsAfter))
+	}
+
+	pushed := [3]u8{u8(pc >> 8), u8(pc), flags & 0xef}
+	if len(writes) != len(pushed) {
+		fail(t, "%s: the %v after it wrote %d bytes, expected 3", location, kind, len(writes))
+		return
+	}
+	for w, i in writes {
+		addr := 0x0100 | u16(s - u8(i))
+		if w.addr != addr || w.value != pushed[i] {
+			fail(
+				t,
+				"%s: the %v after it pushed [$%04x]=$%02x, expected [$%04x]=$%02x",
+				location,
+				kind,
+				w.addr,
+				w.value,
+				addr,
+				pushed[i],
+			)
+		}
 	}
 }
 

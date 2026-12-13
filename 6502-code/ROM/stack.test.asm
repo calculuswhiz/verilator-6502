@@ -4,6 +4,7 @@
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
   ldx #$ff
   txs               ; expect S=$ff
 

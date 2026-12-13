@@ -7,6 +7,7 @@
 
 ; 8000-fff9
 start_program_ROM:
+  cli               ; Reset sets I
   ; $02f0 + $20 = $0310. The unfixed address is $0210.
   lda #$f5
   sta $0210
