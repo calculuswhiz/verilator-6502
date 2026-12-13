@@ -20,7 +20,8 @@ MAKEFLAGS += -j$(JOBS)
 all:
 	rm -f ./vcd_out/*.vcd
 
-# Verilate a module, then compile only its model (libV<module>.a).
+# verilate-<module> turns a module into C++, and lib<module>.a then compiles only
+# its model (libV<module>.a). `make verilate` does the first step for them all.
 # These targets never exist as files, so they always run; Verilator's own
 # up-to-date check (which also tracks the package files) skips unchanged ones.
 # Not using `verilator --build`: it also rebuilds the shared runtime
@@ -32,22 +33,28 @@ MODULES = ALU CountReg PC SPReg topLevel
 # cpu_pkg goes first because control_pkg uses its types.
 PACKAGES = ./verilog/pkg/cpu_pkg.sv \
 	$(filter-out ./verilog/pkg/cpu_pkg.sv,$(sort $(wildcard ./verilog/pkg/*.sv)))
+VERILATE_TARGETS = $(MODULES:%=verilate-%)
 MODEL_TARGETS = $(MODULES:%=./obj_dir/lib%.a)
+
+.PHONY: verilate $(VERILATE_TARGETS)
+verilate: $(VERILATE_TARGETS)
+$(VERILATE_TARGETS): verilate-%:
+	verilator --cc -Wall --trace --trace-structs --top-module $* -I"./verilog" \
+		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
+		$(PACKAGES) ./verilog/$*.sv $(VERILATOR_FLAGS)
 
 # Models are compiled at the same time in one folder, and Verilator's makefiles
 # read every .d file there, even one another model is still writing. Setting
 # DEPS limits each to its own.
 .PHONY: $(MODEL_TARGETS)
-$(MODEL_TARGETS): ./obj_dir/lib%.a:
-	verilator --cc -Wall --trace --trace-structs --top-module $* -I"./verilog" \
-		-I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include \
-		$(PACKAGES) ./verilog/$*.sv $(VERILATOR_FLAGS)
+$(MODEL_TARGETS): ./obj_dir/lib%.a: verilate-%
 	$(MAKE) -C obj_dir -f V$*.mk libV$*.a CXX=$(CXX) \
 		DEPS='$$(wildcard V$*.d V$*__*.d)'
 
 # Verilator's C++ runtime, shared by every model. It doesn't depend on any
 # design, so build it once (via any module's generated makefile) and leave it.
-./obj_dir/libverilated.a: | ./obj_dir/libALU.a
+# It's the slowest step, so it only waits for that makefile, not for a model.
+./obj_dir/libverilated.a: | verilate-ALU
 	$(MAKE) -C obj_dir -f VALU.mk libverilated.a CXX=$(CXX) \
 		DEPS='$$(wildcard verilated*.d)'
 
@@ -80,7 +87,7 @@ $(GEN_BINDINGS): ./scripts/generateBindings.odin
 # looks at the header again if there is one, so that the bindings are rebuilt
 # when Verilator rewrote the header and not otherwise.
 MODEL_HEADERS = $(MODULES:%=./obj_dir/V%.h)
-$(MODEL_HEADERS): ./obj_dir/V%.h: ./obj_dir/lib%.a
+$(MODEL_HEADERS): ./obj_dir/V%.h: verilate-%
 	@:
 
 BINDING_TARGETS = $(MODULES:%=./obj_dir/V%.binding.a)
