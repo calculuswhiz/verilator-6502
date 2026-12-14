@@ -1,4 +1,4 @@
-package topLevel
+package cpu_6502
 
 import "../../LibVerilator/VerilatedVcdC"
 import "../../Lib6502/PcState"
@@ -10,7 +10,7 @@ STANDARD_PROGRAM_ROM_ADDR :: 0x8000
 
 // Does the one memory access of the current cycle
 @(private = "file")
-update_memory :: proc(module: VtopLevel, test_map: TestMap.Test_Map) {
+update_memory :: proc(module: Vcpu_6502, test_map: TestMap.Test_Map) {
 	p := ports(module)
 	mem_address := p.mem_address^
 	if p.mem_rw^ == 1 {
@@ -26,7 +26,7 @@ update_memory :: proc(module: VtopLevel, test_map: TestMap.Test_Map) {
 
 @(private = "file")
 toggle_clock :: proc(
-	module: VtopLevel,
+	module: Vcpu_6502,
 	test_map: TestMap.Test_Map,
 	dump_file: VerilatedVcdC.Ptr,
 	count: ^int,
@@ -47,7 +47,7 @@ toggle_clock :: proc(
 
 @(private = "file")
 cycle_clock :: proc(
-	module: VtopLevel,
+	module: Vcpu_6502,
 	test_map: TestMap.Test_Map,
 	dump_file: VerilatedVcdC.Ptr,
 	count: ^int,
@@ -60,7 +60,7 @@ cycle_clock :: proc(
 @(private)
 run_n_cycles :: proc(
 	n: int,
-	module: VtopLevel,
+	module: Vcpu_6502,
 	test_map: TestMap.Test_Map,
 	dump_file: VerilatedVcdC.Ptr,
 	count: ^int,
@@ -77,7 +77,7 @@ run_n_cycles :: proc(
 // Returns clock time after done
 reset :: proc(
 	t: ^testing.T,
-	top: VtopLevel,
+	top: Vcpu_6502,
 	test_map: TestMap.Test_Map,
 	vcd_out: VerilatedVcdC.Ptr,
 	dump_during_reset: bool,

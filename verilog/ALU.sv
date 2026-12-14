@@ -40,7 +40,7 @@ module ALU
 
 	logic [8:0] result;
 
-	// Part of the control -> ALU -> flags -> control loop (see topLevel's ALU_flags)
+	// Part of the control -> ALU -> flags -> control loop (see cpu_6502's ALU_flags)
 	/* verilator lint_off UNOPTFLAT */
 	always_comb begin
 		case (operation)

@@ -13,7 +13,7 @@
 // - BRK and interrupts don't look at all, so a handler's first instruction
 //   always runs.
 // - An NMI that arrives early enough in a BRK or IRQ takes over its vector.
-module interrupts
+module cpu_interrupts
 	import cpu_state_pkg::*;
 (
 	input clk,

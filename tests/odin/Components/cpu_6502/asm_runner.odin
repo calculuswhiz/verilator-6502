@@ -1,4 +1,4 @@
-package topLevel
+package cpu_6502
 
 /*
 Runs a 6502 test program whose expectations live in the program's own comments.
@@ -605,7 +605,7 @@ format_flags :: proc(p: u8) -> string {
 run_checks :: proc(
 	t: ^testing.T,
 	prog: ^Asm_Program,
-	top: VtopLevel,
+	top: Vcpu_6502,
 	test_map: TestMap.Test_Map,
 	pc: u16,
 	e: ^Line_Expect,

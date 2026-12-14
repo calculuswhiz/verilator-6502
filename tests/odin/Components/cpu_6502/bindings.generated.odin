@@ -1,15 +1,15 @@
-package topLevel
+package cpu_6502
 
-// GENERATED from ./obj_dir/VtopLevel.h by scripts/generateBindings.odin. DO NOT EDIT.
+// GENERATED from ./obj_dir/Vcpu_6502.h by scripts/generateBindings.odin. DO NOT EDIT.
 
 import "../../LibVerilator/VerilatedVcdC"
 
-foreign import VtopLevel_lib {"system:c++", "../../../../obj_dir/VtopLevel.binding.a", "../../../../obj_dir/libVtopLevel.a"}
+foreign import Vcpu_6502_lib {"system:c++", "../../../../obj_dir/Vcpu_6502.binding.a", "../../../../obj_dir/libVcpu_6502.a"}
 
-VtopLevel :: distinct rawptr
+Vcpu_6502 :: distinct rawptr
 
 // Pointers to every port of the model. Valid until destroy().
-VtopLevel_Ports :: struct {
+Vcpu_6502_Ports :: struct {
 	clk:           ^u8, // input [0:0]
 	force_reset_n: ^u8, // input [0:0]
 	nmi_n:         ^u8, // input [0:0]
@@ -34,11 +34,11 @@ VtopLevel_Ports :: struct {
 	dbg_jammed:    ^u8, // output [0:0]
 }
 
-@(default_calling_convention = "c", link_prefix = "VtopLevel_")
-foreign VtopLevel_lib {
-	create :: proc() -> VtopLevel ---
-	destroy :: proc(instance: VtopLevel) ---
-	eval :: proc(instance: VtopLevel) ---
-	trace :: proc(instance: VtopLevel, vcd: VerilatedVcdC.Ptr, levels: i32) ---
-	ports :: proc(instance: VtopLevel) -> VtopLevel_Ports ---
+@(default_calling_convention = "c", link_prefix = "Vcpu_6502_")
+foreign Vcpu_6502_lib {
+	create :: proc() -> Vcpu_6502 ---
+	destroy :: proc(instance: Vcpu_6502) ---
+	eval :: proc(instance: Vcpu_6502) ---
+	trace :: proc(instance: Vcpu_6502, vcd: VerilatedVcdC.Ptr, levels: i32) ---
+	ports :: proc(instance: Vcpu_6502) -> Vcpu_6502_Ports ---
 }

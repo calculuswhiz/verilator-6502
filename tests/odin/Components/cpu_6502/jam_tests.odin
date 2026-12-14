@@ -1,4 +1,4 @@
-package topLevel
+package cpu_6502
 
 // KIL, and the unstable opcodes that aren't implemented, jam the CPU. A program
 // can't carry on from that, so this doesn't use asm_runner.odin.

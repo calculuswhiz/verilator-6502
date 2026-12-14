@@ -1,4 +1,4 @@
-module topLevel
+module cpu_6502
 	import cpu_pkg::*;
 	import control_pkg::*;
 	import cpu_state_pkg::*;
@@ -370,7 +370,7 @@ module topLevel
 
 	// #region CTL
 
-	control CTL(
+	cpu_control CTL(
 		.*,
 		.ctl(signals),
 		.P_in(P_out),

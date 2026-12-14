@@ -33,7 +33,7 @@ all:
 # up-to-date check (which also tracks the package files) skips unchanged ones.
 # Not using `verilator --build`: it also rebuilds the shared runtime
 # (libverilated.a) every time any module is re-verilated.
-MODULES = ALU CountReg PC SPReg topLevel
+MODULES = ALU CountReg PC SPReg cpu_6502
 # Shared types live in SystemVerilog packages. Verilator must read a package
 # before anything that imports it, so they go first on every command line,
 # and --top-module keeps the output named after the module, not the first file.
@@ -126,7 +126,7 @@ NESTEST_URL = https://raw.githubusercontent.com/christopherpow/nes-test-roms/95d
 # Once downloaded, it also runs with all the other tests
 .PHONY: nestest
 nestest: all ./obj_dir/nestest.nes ./obj_dir/nestest.log
-	odin test ./tests/odin/Components/topLevel -define:ODIN_TEST_NAMES=topLevel.nestest
+	odin test ./tests/odin/Components/cpu_6502 -define:ODIN_TEST_NAMES=cpu_6502.nestest
 
 clean:
 	rm -f obj_dir/*
