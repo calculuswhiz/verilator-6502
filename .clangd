@@ -1,5 +1,5 @@
 CompileFlags:
   Add: [
-    -I/opt/homebrew/Cellar/verilator/5.054/share/verilator/include,
+    -I/opt/homebrew/opt/verilator/share/verilator/include,
     -std=c++23
   ]

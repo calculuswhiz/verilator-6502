@@ -289,7 +289,6 @@ package cpu_state_pkg;
 		RTS_IMP_1 = 12'h260,
 		RTS_IMP_2 = 12'h360,
 		RTS_IMP_3 = 12'h460,
-		RTS_IMP_4 = 12'h560,
 		PLP_IMP_1 = 12'h228,
 		PLA_IMP_1 = 12'h268,
 		JSR_ABS_1 = 12'h220,
