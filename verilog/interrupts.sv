@@ -17,7 +17,7 @@ module interrupts
 	import cpu_state_pkg::*;
 (
 	input clk,
-	input forceReset_n,
+	input force_reset_n,
 
 	// NMI is taken once per falling edge, IRQ for as long as it is low
 	input nmi_n,
@@ -51,7 +51,7 @@ module interrupts
 		nmi_n_held <= nmi_n;
 		irq_held <= ~irq_n;
 
-		if (~forceReset_n) begin
+		if (~force_reset_n) begin
 			nmi_pending <= 0;
 			take_interrupt <= 0;
 			in_interrupt <= 0;

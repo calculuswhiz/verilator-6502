@@ -2,90 +2,90 @@
 package control_pkg;
 
 	typedef enum logic [2:0] {
-		aluSel_a_A = 0,
-		aluSel_a_X = 1,
-		aluSel_a_Y = 2,
-		aluSel_a_DL = 3,
-		aluSel_a_data_bus = 4,
-		aluSel_a_AX = 5,
-		aluSel_a_1 = 6,
-		aluSel_a_TL = 7
+		alu_sel_a_A = 0,
+		alu_sel_a_X = 1,
+		alu_sel_a_Y = 2,
+		alu_sel_a_DL = 3,
+		alu_sel_a_data_bus = 4,
+		alu_sel_a_AX = 5,
+		alu_sel_a_1 = 6,
+		alu_sel_a_TL = 7
 	} alu_mux_src_a_t;
 
 	typedef enum logic [2:0] {
-		aluSel_b_A = 0,
-		aluSel_b_X = 1,
-		aluSel_b_Y = 2,
-		aluSel_b_DL = 3,
-		aluSel_b_data_bus = 4,
-		aluSel_b_PCL = 5,
-		aluSel_b_1 = 6,
-		aluSel_b_TL = 7
+		alu_sel_b_A = 0,
+		alu_sel_b_X = 1,
+		alu_sel_b_Y = 2,
+		alu_sel_b_DL = 3,
+		alu_sel_b_data_bus = 4,
+		alu_sel_b_PCL = 5,
+		alu_sel_b_1 = 6,
+		alu_sel_b_TL = 7
 	} alu_mux_src_b_t;
 
 	typedef enum logic [1:0] {
-		pclSel_data_bus = 0,
-		pclSel_memory_bus_l = 1,
-		pclSel_DL_out = 2,
-		pclSel_TL_out = 3
+		pcl_sel_data_bus = 0,
+		pcl_sel_memory_bus_l = 1,
+		pcl_sel_DL_out = 2,
+		pcl_sel_TL_out = 3
 	} pcl_mux_src_t;
 
 	typedef enum logic [1:0] {
-		dlSel_data_bus = 0,
-		dlSel_memory_bus_l = 1,
-		dlSel_ALU_out = 2
+		dl_sel_data_bus = 0,
+		dl_sel_memory_bus_l = 1,
+		dl_sel_ALU_out = 2
 	} dl_mux_src_t;
 
 	typedef enum logic [1:0] {
-		tlSel_data_bus = 0,
-		tlSel_memory_bus_l = 1,
-		tlSel_ALU_out = 2
+		tl_sel_data_bus = 0,
+		tl_sel_memory_bus_l = 1,
+		tl_sel_ALU_out = 2
 	} tl_mux_src_t;
 
 	typedef enum logic { 
-		sSel_data_bus = 0, 
-		sSel_memory_bus_l = 1 
+		s_sel_data_bus = 0, 
+		s_sel_memory_bus_l = 1 
 	} s_mux_src_t;
 
 	typedef enum logic { 
-		aSel_data_bus = 0, 
-		aSel_ALU_out = 1 
+		a_sel_data_bus = 0, 
+		a_sel_ALU_out = 1 
 	} a_mux_src_t;
 
 	typedef enum logic { 
-		xSel_data_bus = 0, 
-		xSel_ALU_out = 1 
+		x_sel_data_bus = 0, 
+		x_sel_ALU_out = 1 
 	} x_mux_src_t;
 
 	typedef enum logic { 
-		pchSel_data_bus = 0, 
-		pchSel_memory_bus_h = 1 
+		pch_sel_data_bus = 0, 
+		pch_sel_memory_bus_h = 1 
 	} pch_mux_src_t;
 
 	typedef enum logic { 
-		dhSel_data_bus = 0, 
-		dhSel_zero = 1 
+		dh_sel_data_bus = 0, 
+		dh_sel_zero = 1 
 	} dh_mux_src_t;
 
 	typedef enum logic { 
-		pSel_ctl_pvect = 0, 
-		pSel_data_bus = 1 
+		p_sel_ctl_Pvect = 0, 
+		p_sel_data_bus = 1 
 	} p_mux_src_t;
 
 	typedef enum logic { 
-		irSel_data_bus = 0, 
-		irSel_ctl_irvect = 1 
+		ir_sel_data_bus = 0, 
+		ir_sel_ctl_IRvect = 1 
 	} ir_mux_src_t;
 
 	typedef enum logic [1:0] {
-		irqlSel_fe = 0,
-		irqlSel_ff = 1,
-		irqlSel_fa = 2,
-		irqlSel_fb = 3
+		irql_sel_fe = 0,
+		irql_sel_ff = 1,
+		irql_sel_fa = 2,
+		irql_sel_fb = 3
 	} irql_mux_src_t;
 
 	typedef enum {
-		NONE_d,
+		none_d,
 		db_src_X,
 		db_src_Y,
 		db_src_Sd,
@@ -102,10 +102,10 @@ package control_pkg;
 	} data_bus_source_t;
 
 	typedef enum {
-		NONE_h, Spagem, PCHm, DHm, THm, IRQH
+		none_h, Spagem, PCHm, DHm, THm, IRQH
 	} membus_h_source_t;
 	typedef enum {
-		NONE_l, Sm, ALUm, PCLm, DLm, TLm, IRQL
+		none_l, Sm, ALUm, PCLm, DLm, TLm, IRQL
 	} membus_l_source_t;
 
 	// Fields are active high unless named _n.
@@ -145,7 +145,7 @@ package control_pkg;
 		ir_mux_src_t IRmux_sel;
 		irql_mux_src_t IRQLmux_sel;
 
-		cpu_pkg::aluop_t aluop;
+		cpu_pkg::aluop_t ALU_op;
 		logic b_invert;
 		// B in the copy of P that gets pushed
 		logic P_B;
@@ -153,7 +153,7 @@ package control_pkg;
 		logic C_ctl;
 
 		// 1 reads, 0 writes
-		logic mem_rW;
+		logic mem_rw;
 	} ctl_t;
 
 endpackage

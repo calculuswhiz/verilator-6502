@@ -94,9 +94,9 @@ Reference: https://www.nesdev.org/wiki/CPU_interrupts
 
 ## Stalling the CPU
 
-While `rdy` is low the CPU repeats a read cycle instead of finishing it, so nothing inside it changes. It ignores `rdy` during writes, as the NMOS 6502 does, so it is stalled when `rdy` is 0 and `mem_rW` is 1. Tie `rdy` to 1 if you don't use it.
+While `rdy` is low the CPU repeats a read cycle instead of finishing it, so nothing inside it changes. It ignores `rdy` during writes, as the NMOS 6502 does, so it is stalled when `rdy` is 0 and `mem_rw` is 1. Tie `rdy` to 1 if you don't use it.
 
-For DMA like the NES's, pull `rdy` low, wait for `mem_rW` to be 1, and the bus is yours from that cycle until you raise `rdy` again. The CPU keeps driving `mem_address` with the address it's waiting to read, so select your own address outside it. What's on `mem_rData` meanwhile doesn't matter.
+For DMA like the NES's, pull `rdy` low, wait for `mem_rw` to be 1, and the bus is yours from that cycle until you raise `rdy` again. The CPU keeps driving `mem_address` with the address it's waiting to read, so select your own address outside it. What's on `mem_rdata` meanwhile doesn't matter.
 
 Set `rdy`, `nmi_n` and `irq_n` for a cycle before `clk` falls in it, and keep them until it next rises.
 

@@ -67,14 +67,14 @@ nestest :: proc(t: ^testing.T) {
 	copy(memory[0xc000:], prg)
 	memory[0xfffc] = AUTOMATION_START & 0xff
 	memory[0xfffd] = AUTOMATION_START >> 8
-	testMap := TestMap.initMap(&memory, 0x8000)
+	test_map := TestMap.init_map(&memory, 0x8000)
 
-	verilatorContext := VerilatedContext.create()
-	defer VerilatedContext.destroy(verilatorContext)
+	verilator_context := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilator_context)
 	top := create()
 	defer destroy(top)
 	p := ports(top)
-	counter := reset(t, top, testMap, nil, false, AUTOMATION_START)
+	counter := reset(t, top, test_map, nil, false, AUTOMATION_START)
 
 	cycle := RESET_CYCLES
 	lines := 0
@@ -121,7 +121,7 @@ nestest :: proc(t: ^testing.T) {
 		matched = cycle
 		previous = strings.trim_space(line[:48])
 		for i := 1; ; i += 1 {
-			run_n_cycles(1, top, testMap, nil, &counter, false)
+			run_n_cycles(1, top, test_map, nil, &counter, false)
 			cycle += 1
 			if p.dbg_sync^ == 1 do break
 			if i >= MAX_INSTRUCTION_CYCLES {

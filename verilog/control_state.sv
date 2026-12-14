@@ -3,7 +3,7 @@ module control_state
 	import cpu_state_pkg::*;
 	import opcode_info_pkg::*;
 (
-	input forceReset_n,
+	input force_reset_n,
 	input clk,
 	input opcode_t IR_in,
 	/* verilator lint_off UNUSEDSIGNAL */
@@ -16,9 +16,9 @@ module control_state
 
 	input logic [7:0] next_state_path,
 
-	// Power-on state is boot_1, before any reset
+	// Power-on state is BOOT_1, before any reset
 	/* verilator lint_off PROCASSINIT */
-	output cpu_state_t state = boot_1,
+	output cpu_state_t state = BOOT_1,
 	/* verilator lint_on PROCASSINIT */
 	// High during opcode-fetch cycles (like the 6502's SYNC pin). Debug only.
 	output logic sync
@@ -30,7 +30,7 @@ module control_state
 	wire branch_taken = is_branch_taken(IR_in, P_in);
 
 	// Opcode is fetched in these cases (mirrors the decode branch below).
-	assign sync = state == fetch
+	assign sync = state == FETCH
 		| (state == BRANCH_CHECK & ~branch_taken)
 		| (state == BRANCH_TAKEN & page_invalid_state == page_normal);
 
@@ -39,17 +39,17 @@ module control_state
 	// named after their opcode).
 	/* verilator lint_off UNUSEDSIGNAL */
 	// Only an opcode's own state needs its fixup
-	opcode_info_t fetched, ir;
+	opcode_info_t fetched, IR;
 	/* verilator lint_on UNUSEDSIGNAL */
 	opcode_info_t current;
 	assign fetched = opcode_info(next_state_path);
-	assign ir = opcode_info(IR_in);
+	assign IR = opcode_info(IR_in);
 	assign current = opcode_info(opcode_of(state));
 
 	// Leaves an addressing state for the opcode itself, or for the extra read
 	// cycle a read-modify-write needs first.
 	function automatic cpu_state_t to_opcode_unless_rmw(cpu_state_t rmw_state);
-		return ir.access == access_rmw ? rmw_state : opcode_state(IR_in);
+		return IR.access == access_rmw ? rmw_state : opcode_state(IR_in);
 	endfunction
 
 	function automatic cpu_state_t unexpected(string where);
@@ -69,24 +69,24 @@ module control_state
 			mode_abx, mode_aby, mode_idy:
 				case (current.access)
 					access_read:
-						return page_invalid_state != page_normal ? opcode_state(current.fixup) : fetch;
+						return page_invalid_state != page_normal ? opcode_state(current.fixup) : FETCH;
 					access_write:
-						return current.mode == mode_idy ? opcode_state(current.fixup) : fetch;
+						return current.mode == mode_idy ? opcode_state(current.fixup) : FETCH;
 					access_rmw:
 						return current.mode == mode_idy ? IDY_W : ABSOLUTE_W;
 					default:
-						return fetch;
+						return FETCH;
 				endcase
 			mode_abs:
-				return current.access == access_rmw ? ABSOLUTE_W : fetch;
+				return current.access == access_rmw ? ABSOLUTE_W : FETCH;
 			mode_zpg, mode_zpx, mode_zpy:
-				return current.access == access_rmw ? ZEROPAGE_W : fetch;
+				return current.access == access_rmw ? ZEROPAGE_W : FETCH;
 			mode_xid:
-				return current.access == access_rmw ? XID_W : fetch;
+				return current.access == access_rmw ? XID_W : FETCH;
 			mode_rel:
 				return BRANCH;
 			default:
-				return fetch;
+				return FETCH;
 		endcase
 	endfunction
 
@@ -117,19 +117,19 @@ module control_state
 		// every branch that reaches it, and each copy of a message with
 		// state.name() costs time on every clock edge, printed or not.
 		automatic logic unhandled_state = 0;
-		let ir_opcode = opcode_state(IR_in);
+		let IR_opcode = opcode_state(IR_in);
 		if (is_opcode_state(state))
 			next_state <= after_opcode();
 		else case (state)
-			boot_1: next_state <= boot_2;
-			boot_2: next_state <= boot_3;
-			boot_3, ABSOLUTE_W, ZEROPAGE_W, XID_W, IDY_W:
-				next_state <= fetch;
+			BOOT_1: next_state <= BOOT_2;
+			BOOT_2: next_state <= BOOT_3;
+			BOOT_3, ABSOLUTE_W, ZEROPAGE_W, XID_W, IDY_W:
+				next_state <= FETCH;
 
 			// Decode. Instruction will be pre-decoded for certain non-fetch states
-			fetch, BRANCH_CHECK, BRANCH_TAKEN: begin
+			FETCH, BRANCH_CHECK, BRANCH_TAKEN: begin
 				if (state == BRANCH_TAKEN & page_invalid_state != page_normal)
-					next_state <= fetch;
+					next_state <= FETCH;
 				else if (state == BRANCH_CHECK & branch_taken)
 					next_state <= BRANCH_TAKEN;
 				else
@@ -139,7 +139,7 @@ module control_state
 
 			BUS_NOP: begin
 				// Original hardware required this due to having one bus
-				case (ir_opcode)
+				case (IR_opcode)
 					PLA_IMP: next_state <= PLA_IMP_1;
 					PHA_IMP: next_state <= PHA_IMP;
 					PLP_IMP: next_state <= PLP_IMP_1;
@@ -147,15 +147,15 @@ module control_state
 					RTI_IMP: next_state <= RTI_IMP_1;
 					RTS_IMP: next_state <= RTS_IMP_1;
 					default:
-						$error("Somehow ended up here: IR:%x", ir_opcode);
+						$error("Somehow ended up here: IR:%x", IR_opcode);
 				endcase
 			end
 
 			// Absolute: low byte, high byte, then indexing or the access
 			ABSOLUTE_1: begin
-				if (ir_opcode == JMP_ABS)
+				if (IR_opcode == JMP_ABS)
 					next_state <= JMP_ABS;
-				else case (ir.mode)
+				else case (IR.mode)
 					mode_abx: next_state <= ABSOLUTE_X;
 					mode_aby: next_state <= ABSOLUTE_Y;
 					default: next_state <= ABSOLUTE_2;
@@ -163,39 +163,39 @@ module control_state
 			end
 			ABSOLUTE_2: begin
 				// JMP and JSR don't come here
-				if (ir.mode == mode_abs & ir.access != access_none)
+				if (IR.mode == mode_abs & IR.access != access_none)
 					next_state <= to_opcode_unless_rmw(ABSOLUTE_R);
-				else if (ir.mode == mode_ind)
+				else if (IR.mode == mode_ind)
 					next_state <= INDIRECT_1;
 				else
 					next_state <= unexpected("ABSOLUTE_2");
 			end
 			ABSOLUTE_R, ZEROPAGE_R:
-				next_state <= ir_opcode;
+				next_state <= IR_opcode;
 			// Indexed reads try the unfixed address in the opcode's state;
 			// stores and read-modify-writes always fix the page first.
 			ABSOLUTE_X, ABSOLUTE_Y: begin
-				if (ir.mode != (state == ABSOLUTE_X ? mode_abx : mode_aby))
+				if (IR.mode != (state == ABSOLUTE_X ? mode_abx : mode_aby))
 					next_state <= unexpected(state.name());
-				else if (ir.access == access_read)
-					next_state <= ir_opcode;
+				else if (IR.access == access_read)
+					next_state <= IR_opcode;
 				else
 					next_state <= ABSOLUTE_XYR;
 			end
 			ABSOLUTE_XYR: begin
-				if (!(ir.mode inside {mode_abx, mode_aby}) | ir.access == access_read)
+				if (!(IR.mode inside {mode_abx, mode_aby}) | IR.access == access_read)
 					next_state <= unexpected("ABSOLUTE_XYR");
 				else
 					next_state <= to_opcode_unless_rmw(ABSOLUTE_XYR_PAGE);
 			end
 			ABSOLUTE_XYR_PAGE: begin
-				if (ir.mode inside {mode_abx, mode_aby} & ir.access == access_rmw)
-					next_state <= ir_opcode;
+				if (IR.mode inside {mode_abx, mode_aby} & IR.access == access_rmw)
+					next_state <= IR_opcode;
 				else
 					next_state <= unexpected("ABSOLUTE_XYR_PAGE");
 			end
 			INDIRECT_1: begin
-				if (ir_opcode == JMP_IND)
+				if (IR_opcode == JMP_IND)
 					next_state <= JMP_IND;
 				else
 					next_state <= unexpected("INDIRECT_1");
@@ -203,7 +203,7 @@ module control_state
 
 			// Zero page: address, then indexing or the access
 			ZEROPAGE: begin
-				case (ir.mode)
+				case (IR.mode)
 					mode_zpg: next_state <= to_opcode_unless_rmw(ZEROPAGE_R);
 					mode_zpx: next_state <= ZEROPAGE_X;
 					mode_zpy: next_state <= ZEROPAGE_Y;
@@ -211,7 +211,7 @@ module control_state
 				endcase
 			end
 			ZEROPAGE_X, ZEROPAGE_Y: begin
-				if (ir.mode inside {mode_zpx, mode_zpy})
+				if (IR.mode inside {mode_zpx, mode_zpy})
 					next_state <= to_opcode_unless_rmw(ZEROPAGE_R);
 				else
 					next_state <= unexpected("ZEROPAGE_X/Y");
@@ -222,24 +222,24 @@ module control_state
 			XID_2: next_state <= XID_3;
 			XID_3: next_state <= XID_4;
 			XID_4: begin
-				if (ir.mode == mode_xid)
+				if (IR.mode == mode_xid)
 					next_state <= to_opcode_unless_rmw(XID_R);
 				else
 					next_state <= unexpected("XID_4");
 			end
-			XID_R: next_state <= ir_opcode;
+			XID_R: next_state <= IR_opcode;
 
 			// (zp),Y. Read-modify-writes always spend a cycle fixing the high byte.
 			IDY_1: next_state <= IDY_2;
 			IDY_2: next_state <= IDY_3;
 			IDY_3: begin
-				if (ir.mode == mode_idy)
+				if (IR.mode == mode_idy)
 					next_state <= to_opcode_unless_rmw(IDY_PAGE);
 				else
 					next_state <= unexpected("IDY_3");
 			end
 			IDY_PAGE: next_state <= IDY_R;
-			IDY_R: next_state <= ir_opcode;
+			IDY_R: next_state <= IR_opcode;
 
 			BRK_IMP_1: next_state <= BRK_IMP_2;
 			BRK_IMP_2: next_state <= BRK_IMP_3;
@@ -283,8 +283,8 @@ module control_state
 	end
 
 	always_ff @(posedge clk) begin
-		if (~forceReset_n)
-			state <= boot_1;
+		if (~force_reset_n)
+			state <= BOOT_1;
 		else if (~stall)
 			state <= next_state;
 	end

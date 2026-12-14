@@ -8,7 +8,7 @@ module control_signal
 
 	input p_flags_t P_in,
 	input opcode_t IR_in,
-	input alu_flags_t alu_flags_in,
+	input alu_flags_t ALU_flags_in,
 	input ALUA_sign,
 	input [7:0] mem_data,
 
@@ -20,8 +20,8 @@ module control_signal
 	input in_interrupt,
 	input use_nmi_vector,
 
-	output logic [7:0] ctl_irvect,
-	output p_flags_t ctl_pvect,
+	output logic [7:0] ctl_IRvect,
+	output p_flags_t ctl_Pvect,
 
 	// The ALU's inputs and carry depend on its flags.
 	/* verilator lint_off UNOPTFLAT */
@@ -63,21 +63,21 @@ module control_signal
 	let membus_l_enables = {ctl.Sm_en, ctl.ALUm_en, ctl.PCLm_en, ctl.DLm_en,
 		ctl.TLm_en, ctl.IRQL_en};
 
-	function void setWriteMem();
-		ctl.mem_rW = 0;
+	function void set_write_mem();
+		ctl.mem_rw = 0;
 		ctl.memd_en = 0;
 	endfunction
 
-	function void setReadMem();
-		ctl.mem_rW = 1;
+	function void set_read_mem();
+		ctl.mem_rw = 1;
 		ctl.memd_en = 1;
 	endfunction
 
 	function void mask_alu_p(alu_flags_t mask);
-		if (mask.N) ctl_pvect.N = alu_flags_in.N;
-		if (mask.V) ctl_pvect.V = alu_flags_in.V;
-		if (mask.Z) ctl_pvect.Z = alu_flags_in.Z;
-		if (mask.C) ctl_pvect.C = alu_flags_in.C;
+		if (mask.N) ctl_Pvect.N = ALU_flags_in.N;
+		if (mask.V) ctl_Pvect.V = ALU_flags_in.V;
+		if (mask.Z) ctl_Pvect.Z = ALU_flags_in.Z;
+		if (mask.C) ctl_Pvect.C = ALU_flags_in.C;
 		ctl.P_ld = 1;
 	endfunction
 
@@ -103,52 +103,52 @@ module control_signal
 
 	function void check_page_invalid_state(bit is_signed);
 		if (is_signed) begin
-			if (~ALUA_sign & alu_flags_in.C)
+			if (~ALUA_sign & ALU_flags_in.C)
 				page_invalid_state = page_inc;
-			else if (ALUA_sign & ~alu_flags_in.C)
+			else if (ALUA_sign & ~ALU_flags_in.C)
 				page_invalid_state = page_dec;
 			else
 				page_invalid_state = page_normal;
 		end
 		else begin
-			if (alu_flags_in.C)
+			if (ALU_flags_in.C)
 				page_invalid_state = page_inc;
 			else
 				page_invalid_state = page_normal;
 		end
 	endfunction
 
-	function void fetchAddressOpcode();
-		setReadMem();
-		setMemBusSource(PCHm, PCLm);
+	function void fetch_address_opcode();
+		set_read_mem();
+		set_mem_bus_source(PCHm, PCLm);
 		ctl.PCL_inc = 1;
 	endfunction
 
 	// An interrupt throws the opcode away and runs BRK in its place, leaving
 	// PC on the instruction to return to.
-	function void fetchOpcode();
-		setReadMem();
-		setMemBusSource(PCHm, PCLm);
+	function void fetch_opcode();
+		set_read_mem();
+		set_mem_bus_source(PCHm, PCLm);
 		ctl.IR_ld = 1;
 		if (take_interrupt) begin
 			next_state_path = BRK_OPCODE;
-			ctl.IRmux_sel = irSel_ctl_irvect;
+			ctl.IRmux_sel = ir_sel_ctl_IRvect;
 		end
 		else
 			ctl.PCL_inc = 1;
 	endfunction
 
 	function void do_alu(aluop_t op, alu_mux_src_a_t a_src, alu_mux_src_b_t b_src);
-		ctl.aluop = op;
+		ctl.ALU_op = op;
 		ctl.ALU_Amux_sel = a_src;
 		ctl.ALU_Bmux_sel = b_src;
 	endfunction
 
-	function void setDataBusSource(data_bus_source_t source);
+	function void set_data_bus_source(data_bus_source_t source);
 		data_bus_source = source;
 	endfunction
 
-	function void setMemBusSource(
+	function void set_mem_bus_source(
 		membus_h_source_t source_h,
 		membus_l_source_t source_l);
 		membus_h_source = source_h;
@@ -156,14 +156,14 @@ module control_signal
 	endfunction
 
 	function void do_a_op(aluop_t op, alu_flags_t flags);
-		do_alu(op, aluSel_a_A, aluSel_b_data_bus);
+		do_alu(op, alu_sel_a_A, alu_sel_b_data_bus);
 		ctl.A_ld = 1;
-		ctl.Amux_sel = aSel_ALU_out;
+		ctl.Amux_sel = a_sel_ALU_out;
 		mask_alu_p(flags);
 	endfunction
 
 	function void do_compare(alu_mux_src_a_t src);
-		do_alu(alu_adc, src, aluSel_b_data_bus);
+		do_alu(alu_adc, src, alu_sel_b_data_bus);
 		ctl.b_invert = 1;
 		// Since we're subtracting.
 		ctl.C_ctl = 1;
@@ -176,7 +176,7 @@ module control_signal
 		ctl.A_ld = dest.A;
 		ctl.X_ld = dest.X;
 		ctl.Y_ld = dest.Y;
-		ctl.ALU_Amux_sel = aluSel_a_data_bus;
+		ctl.ALU_Amux_sel = alu_sel_a_data_bus;
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 	endfunction
 
@@ -191,7 +191,7 @@ module control_signal
 				ctl.C_ctl = P_in.C;
 			end
 			g1_lda: do_load('{A: 1, X: 0, Y: 0});
-			g1_cmp: do_compare(aluSel_a_A);
+			g1_cmp: do_compare(alu_sel_a_A);
 			g1_sbc: begin
 				do_a_op(alu_adc, '{N: 1, V: 1, Z: 1, C: 1});
 				ctl.C_ctl = P_in.C;
@@ -202,15 +202,15 @@ module control_signal
 	endfunction
 
 	function void do_asl_acc();
-		do_alu(alu_adc, aluSel_a_A, aluSel_b_A);
-		ctl.Amux_sel = aSel_ALU_out;
+		do_alu(alu_adc, alu_sel_a_A, alu_sel_b_A);
+		ctl.Amux_sel = a_sel_ALU_out;
 		ctl.A_ld = 1;
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
 	endfunction
 
 	function void do_lsr_acc();
-		do_alu(alu_ror, aluSel_a_A, aluSel_b_A);
-		ctl.Amux_sel = aSel_ALU_out;
+		do_alu(alu_ror, alu_sel_a_A, alu_sel_b_A);
+		ctl.Amux_sel = a_sel_ALU_out;
 		ctl.A_ld = 1;
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
 	endfunction
@@ -218,33 +218,33 @@ module control_signal
 	// A = A AND M, then C = N
 	function void do_anc();
 		do_a_op(alu_and, '{N: 1, V: 0, Z: 1, C: 0});
-		ctl_pvect.C = alu_flags_in.N;
+		ctl_Pvect.C = ALU_flags_in.N;
 	endfunction
 
 	// A = (A AND M) >> 1
 	function void do_alr();
-		do_alu(alu_alr, aluSel_a_A, aluSel_b_data_bus);
+		do_alu(alu_alr, alu_sel_a_A, alu_sel_b_data_bus);
 		ctl.A_ld = 1;
-		ctl.Amux_sel = aSel_ALU_out;
+		ctl.Amux_sel = a_sel_ALU_out;
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
 	endfunction
 
 	// A = (A AND M) ROR 1, then C = bit 6 and V = bit 6 XOR bit 5 (done in the ALU)
 	function void do_arr();
-		do_alu(alu_arr, aluSel_a_A, aluSel_b_data_bus);
+		do_alu(alu_arr, alu_sel_a_A, alu_sel_b_data_bus);
 		ctl.C_ctl = P_in.C;
 		ctl.A_ld = 1;
-		ctl.Amux_sel = aSel_ALU_out;
+		ctl.Amux_sel = a_sel_ALU_out;
 		mask_alu_p('{N: 1, V: 1, Z: 1, C: 1});
 	endfunction
 
 	// X = (A AND X) - M, without borrow in. Flags as CMP
 	function void do_axs();
-		do_alu(alu_adc, aluSel_a_AX, aluSel_b_data_bus);
+		do_alu(alu_adc, alu_sel_a_AX, alu_sel_b_data_bus);
 		ctl.b_invert = 1;
 		ctl.C_ctl = 1;
 		ctl.X_ld = 1;
-		ctl.Xmux_sel = xSel_ALU_out;
+		ctl.Xmux_sel = x_sel_ALU_out;
 		mask_alu_p('{N: 1, V: 0, Z: 1, C: 1});
 	endfunction
 
@@ -267,8 +267,8 @@ module control_signal
 	endfunction
 
 	function void do_group2_modify(bit operand_in_DL);
-		let opnd_a = operand_in_DL ? aluSel_a_DL : aluSel_a_TL;
-		let opnd_b = operand_in_DL ? aluSel_b_DL : aluSel_b_TL;
+		let opnd_a = operand_in_DL ? alu_sel_a_DL : alu_sel_a_TL;
+		let opnd_b = operand_in_DL ? alu_sel_b_DL : alu_sel_b_TL;
 		let set_nz = ~is_uo_rmw();
 		let op = group2_op_t'(IR_in.op);
 		let is_shift = op inside {g2_asl, g2_rol, g2_lsr, g2_ror};
@@ -287,11 +287,11 @@ module control_signal
 			end
 			// DEC: M + ~1 + 1
 			g2_dec: begin
-				do_alu(alu_adc, opnd_a, aluSel_b_1);
+				do_alu(alu_adc, opnd_a, alu_sel_b_1);
 				ctl.b_invert = 1;
 				ctl.C_ctl = 1;
 			end
-			g2_inc: do_alu(alu_adc, opnd_a, aluSel_b_1);
+			g2_inc: do_alu(alu_adc, opnd_a, alu_sel_b_1);
 			default:
 				$error("Not a read-modify-write op %x", IR_in);
 		endcase
@@ -299,11 +299,11 @@ module control_signal
 		if (set_nz | is_shift)
 			mask_alu_p('{N: set_nz, V: 0, Z: set_nz, C: is_shift});
 		if (operand_in_DL) begin
-			ctl.DLmux_sel = dlSel_ALU_out;
+			ctl.DLmux_sel = dl_sel_ALU_out;
 			ctl.DL_ld = 1;
 		end
 		else begin
-			ctl.TLmux_sel = tlSel_ALU_out;
+			ctl.TLmux_sel = tl_sel_ALU_out;
 			ctl.TL_ld = 1;
 		end
 	endfunction
@@ -319,8 +319,8 @@ module control_signal
 
 	// M = A AND X
 	function void do_sax();
-		do_alu(alu_pas, aluSel_a_AX, aluSel_b_A);
-		setDataBusSource(db_src_ALUd);
+		do_alu(alu_pas, alu_sel_a_AX, alu_sel_b_A);
+		set_data_bus_source(db_src_ALUd);
 	endfunction
 
 	// page_invalid_state as of the end of the last cycle. States that don't
@@ -336,8 +336,8 @@ module control_signal
 	end
 
 	always_comb begin
-		ctl_pvect = P_in;
-		ctl_irvect = BRK_OPCODE;
+		ctl_Pvect = P_in;
+		ctl_IRvect = BRK_OPCODE;
 
 		// Every control signal is off, every mux selects its 0 input (the
 		// data bus for the register muxes, A for the ALU's) and the ALU passes
@@ -347,8 +347,8 @@ module control_signal
 		ctl = '0;
 		ctl.DH_rst_n = 1;
 		ctl.PC_reset_n = 1;
-		ctl.aluop = alu_pas;
-		ctl.mem_rW = 1;
+		ctl.ALU_op = alu_pas;
+		ctl.mem_rw = 1;
 		ctl.P_B = 1;
 
 		// Some stack instructions need to use IR_in.
@@ -356,9 +356,9 @@ module control_signal
 
 		page_invalid_state = page_held;
 
-		data_bus_source = NONE_d;
-		membus_h_source = NONE_h;
-		membus_l_source = NONE_l;
+		data_bus_source = none_d;
+		membus_h_source = none_h;
+		membus_l_source = none_l;
 		fix_page = 0;
 		run_group1 = 0;
 		group1_opcode = state_opcode;
@@ -367,100 +367,100 @@ module control_signal
 		unhandled_state = 0;
 
 		case (state)
-			fetch: fetchOpcode();
+			FETCH: fetch_opcode();
 			// Boot loads PC from the reset vector. As on the 6502, reset sets I
 			// and takes 3 off S, like an interrupt that pushes nothing.
-			boot_1: begin
-				ctl_pvect.I = 1;
+			BOOT_1: begin
+				ctl_Pvect.I = 1;
 				ctl.P_ld = 1;
 				ctl.S_dec = 1;
 				ctl.PCL_inc = 1;
-				setReadMem();
-				setMemBusSource(PCHm, PCLm);
+				set_read_mem();
+				set_mem_bus_source(PCHm, PCLm);
 				ctl.DL_ld = 1;
 			end
-			boot_2: begin
+			BOOT_2: begin
 				ctl.S_dec = 1;
-				setReadMem();
-				setMemBusSource(PCHm, PCLm);
+				set_read_mem();
+				set_mem_bus_source(PCHm, PCLm);
 				ctl.PCL_ld = 1;
-				ctl.PCLmux_sel = pclSel_DL_out;
+				ctl.PCLmux_sel = pcl_sel_DL_out;
 				ctl.PCH_ld = 1;
 			end
 			ABSOLUTE_1, BRANCH: begin
 				ctl.PCL_inc = 1;
-				setReadMem();
-				setMemBusSource(PCHm, PCLm);
+				set_read_mem();
+				set_mem_bus_source(PCHm, PCLm);
 				ctl.DL_ld = 1;
 			end
 			ABSOLUTE_2: begin
 				ctl.PCL_inc = 1;
-				setReadMem();
-				setMemBusSource(PCHm, PCLm);
+				set_read_mem();
+				set_mem_bus_source(PCHm, PCLm);
 				ctl.DH_ld = 1;
 			end
 			ABSOLUTE_R: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
 				ctl.TL_ld = 1;
 			end
 			ABSOLUTE_X: begin
-				setReadMem();
-				setMemBusSource(PCHm, PCLm);
+				set_read_mem();
+				set_mem_bus_source(PCHm, PCLm);
 				ctl.DH_ld = 1;
-				do_alu(alu_adc, aluSel_a_X, aluSel_b_DL);
-				ctl.DLmux_sel = dlSel_ALU_out;
+				do_alu(alu_adc, alu_sel_a_X, alu_sel_b_DL);
+				ctl.DLmux_sel = dl_sel_ALU_out;
 				ctl.DL_ld = 1;
 				ctl.PCL_inc = 1;
 				check_page_invalid_state(.is_signed(0));
 			end
 			ABSOLUTE_Y: begin
-				setReadMem();
-				setMemBusSource(PCHm, PCLm);
+				set_read_mem();
+				set_mem_bus_source(PCHm, PCLm);
 				ctl.DH_ld = 1;
-				do_alu(alu_adc, aluSel_a_Y, aluSel_b_DL);
-				ctl.DLmux_sel = dlSel_ALU_out;
+				do_alu(alu_adc, alu_sel_a_Y, alu_sel_b_DL);
+				ctl.DLmux_sel = dl_sel_ALU_out;
 				ctl.DL_ld = 1;
 				ctl.PCL_inc = 1;
 				check_page_invalid_state(.is_signed(0));
 			end
 			ABSOLUTE_XYR: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
 				ctl.TL_ld = 1;
 				fix_page_addressor();
 			end
 			ABSOLUTE_XYR_PAGE: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
 				ctl.TL_ld = 1;
 			end
 			ABSOLUTE_W, ZEROPAGE_W: begin
-				setWriteMem();
-				setMemBusSource(DHm, DLm);
-				setDataBusSource(db_src_TLd);
+				set_write_mem();
+				set_mem_bus_source(DHm, DLm);
+				set_data_bus_source(db_src_TLd);
 				if (is_uo_rmw())
 					do_uo_rmw_combine();
 			end
 			BRANCH_CHECK: begin
 				if (is_branch_taken(IR_in, P_in)) begin
 					ctl.IR_ld = 1;
-					setReadMem();
-					setMemBusSource(PCHm, ALUm);
-					do_alu(alu_adc, aluSel_a_DL, aluSel_b_PCL);
-					ctl.PCLmux_sel = pclSel_memory_bus_l;
+					set_read_mem();
+					set_mem_bus_source(PCHm, ALUm);
+					do_alu(alu_adc, alu_sel_a_DL, alu_sel_b_PCL);
+					ctl.PCLmux_sel = pcl_sel_memory_bus_l;
 					ctl.PCL_ld = 1;
 					check_page_invalid_state(.is_signed(1));
 				end else
-					fetchOpcode();
+					fetch_opcode();
 			end
 			BRANCH_TAKEN: begin
 				ctl.IR_ld = 1;
-				setReadMem();
-				setMemBusSource(PCHm, PCLm);
+				set_read_mem();
+				set_mem_bus_source(PCHm, PCLm);
 				unique case (page_invalid_state)
 					page_normal:
-						fetchOpcode();
+						fetch_opcode();
 					page_inc:
 						ctl.PCH_inc = 1;
 					page_dec:
@@ -469,89 +469,89 @@ module control_signal
 			end
 			// BRK skips the byte after it. An interrupt returns to PC as it is.
 			BRK_IMP_1: begin
-				fetchAddressOpcode();
+				fetch_address_opcode();
 				ctl.PCL_inc = ~in_interrupt;
 				ctl.IR_ld = 1;
 			end
 			BRK_IMP_2: begin
-				setWriteMem();
-				setMemBusSource(Spagem, Sm);
+				set_write_mem();
+				set_mem_bus_source(Spagem, Sm);
 				ctl.S_dec = 1;
-				setDataBusSource(db_src_PCHd);
+				set_data_bus_source(db_src_PCHd);
 			end
 			BRK_IMP_3: begin
-				setWriteMem();
-				setMemBusSource(Spagem, Sm);
+				set_write_mem();
+				set_mem_bus_source(Spagem, Sm);
 				ctl.S_dec = 1;
-				setDataBusSource(db_src_PCLd);
+				set_data_bus_source(db_src_PCLd);
 			end
 			BRK_IMP_4: begin
-				setWriteMem();
-				setMemBusSource(Spagem, Sm);
+				set_write_mem();
+				set_mem_bus_source(Spagem, Sm);
 				ctl.S_dec = 1;
-				setDataBusSource(db_src_Pd);
+				set_data_bus_source(db_src_Pd);
 				ctl.P_B = ~in_interrupt;
-				ctl_pvect.I = 1;
+				ctl_Pvect.I = 1;
 				ctl.P_ld = 1;
 			end
 			BRK_IMP_5: begin
-				setReadMem();
-				setMemBusSource(IRQH, IRQL);
-				ctl.IRQLmux_sel = use_nmi_vector ? irqlSel_fa : irqlSel_fe;
+				set_read_mem();
+				set_mem_bus_source(IRQH, IRQL);
+				ctl.IRQLmux_sel = use_nmi_vector ? irql_sel_fa : irql_sel_fe;
 				ctl.PCL_ld = 1;
 			end
 			IDY_2: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
 				ctl.DL_inc = 1;
 				ctl.TL_ld = 1;
 			end
 			IDY_3: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
-				do_alu(alu_adc, aluSel_a_Y, aluSel_b_TL);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
+				do_alu(alu_adc, alu_sel_a_Y, alu_sel_b_TL);
 				ctl.TH_ld = 1;
 				check_page_invalid_state(.is_signed(0));
-				ctl.TLmux_sel = tlSel_ALU_out;
+				ctl.TLmux_sel = tl_sel_ALU_out;
 				ctl.TL_ld = 1;
 			end
 			// Dummy read from the unfixed address
 			IDY_PAGE: begin
-				setReadMem();
-				setMemBusSource(THm, TLm);
+				set_read_mem();
+				set_mem_bus_source(THm, TLm);
 				if (page_invalid_state != page_normal)
 					ctl.TH_inc = 1;
 			end
 			IDY_R, XID_R: begin
-				setReadMem();
-				setMemBusSource(THm, TLm);
+				set_read_mem();
+				set_mem_bus_source(THm, TLm);
 				ctl.DL_ld = 1;
 			end
 			IDY_W, XID_W: begin
-				setWriteMem();
-				setMemBusSource(THm, TLm);
-				setDataBusSource(db_src_DLd);
+				set_write_mem();
+				set_mem_bus_source(THm, TLm);
+				set_data_bus_source(db_src_DLd);
 				do_uo_rmw_combine();
 			end
-			boot_3: begin
+			BOOT_3: begin
 				ctl.S_dec = 1;
-				setReadMem();
-				setMemBusSource(PCHm, PCLm);
+				set_read_mem();
+				set_mem_bus_source(PCHm, PCLm);
 			end
 			BUS_NOP: begin
 				// No operand, so PC is already in the right place.
-				setReadMem();
-				setMemBusSource(PCHm, PCLm);
+				set_read_mem();
+				set_mem_bus_source(PCHm, PCLm);
 			end
 			INDIRECT_1: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
 				ctl.DL_inc = 1;
 				ctl.TL_ld = 1;
 			end
 			JSR_ABS_1: begin
-				setReadMem();
-				setMemBusSource(PCHm, PCLm);
+				set_read_mem();
+				set_mem_bus_source(PCHm, PCLm);
 				ctl.PCL_inc = 1;
 				ctl.DL_ld = 1;
 			end
@@ -561,127 +561,127 @@ module control_signal
 				*/
 			end
 			JSR_ABS_3: begin
-				setWriteMem();
-				setMemBusSource(Spagem, Sm);
-				setDataBusSource(db_src_PCHd);
+				set_write_mem();
+				set_mem_bus_source(Spagem, Sm);
+				set_data_bus_source(db_src_PCHd);
 				ctl.S_dec = 1;
 			end
 			JSR_ABS_4: begin
-				setWriteMem();
-				setMemBusSource(Spagem, Sm);
-				setDataBusSource(db_src_PCLd);
+				set_write_mem();
+				set_mem_bus_source(Spagem, Sm);
+				set_data_bus_source(db_src_PCLd);
 				ctl.S_dec = 1;
 			end
 			PLA_IMP_1, PLP_IMP_1,
 			RTI_IMP_1, RTS_IMP_1:
 				ctl.S_inc = 1;
 			RTI_IMP_2: begin
-				setReadMem();
-				setMemBusSource(Spagem, Sm);
-				ctl.Pmux_sel = pSel_data_bus;
+				set_read_mem();
+				set_mem_bus_source(Spagem, Sm);
+				ctl.Pmux_sel = p_sel_data_bus;
 				ctl.P_ld = 1;
 				ctl.S_inc = 1;
 			end
 			RTI_IMP_3, RTS_IMP_2: begin
 				ctl.S_inc = 1;
-				setReadMem();
-				setMemBusSource(Spagem, Sm);
+				set_read_mem();
+				set_mem_bus_source(Spagem, Sm);
 				ctl.PCL_ld = 1;
 			end
 			RTS_IMP_3, RTI_IMP: begin
-				setReadMem();
-				setMemBusSource(Spagem, Sm);
+				set_read_mem();
+				set_mem_bus_source(Spagem, Sm);
 				ctl.PCH_ld = 1;
 			end
 			XID_1, IDY_1: begin
-				setReadMem();
-				setMemBusSource(PCHm, PCLm);
+				set_read_mem();
+				set_mem_bus_source(PCHm, PCLm);
 				ctl.PCL_inc = 1;
 				ctl.DL_ld = 1;
 				ctl.DH_rst_n = 0;
 			end
 			XID_2: begin
-				do_alu(alu_adc, aluSel_a_DL, aluSel_b_X);
-				setDataBusSource(db_src_ALUd);
+				do_alu(alu_adc, alu_sel_a_DL, alu_sel_b_X);
+				set_data_bus_source(db_src_ALUd);
 				ctl.DL_ld = 1;
 			end
 			XID_3: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
 				ctl.DL_inc = 1;
 				ctl.TL_ld = 1;
 			end
 			XID_4: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
 				ctl.TH_ld = 1;
 			end
 			ZEROPAGE: begin
-				fetchAddressOpcode();
-				ctl.DHmux_sel = dhSel_zero;
+				fetch_address_opcode();
+				ctl.DHmux_sel = dh_sel_zero;
 				ctl.DH_ld = 1;
 				ctl.DL_ld = 1;
 				ctl.DH_rst_n = 0;
 			end
 			ZEROPAGE_R: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
 				ctl.TL_ld = 1;
 			end
 			ZEROPAGE_X: begin
-				setDataBusSource(db_src_DLd);
-				do_alu(alu_adc, aluSel_a_data_bus, aluSel_b_X);
-				setMemBusSource(NONE_h, ALUm);
-				ctl.DLmux_sel = dlSel_memory_bus_l;
+				set_data_bus_source(db_src_DLd);
+				do_alu(alu_adc, alu_sel_a_data_bus, alu_sel_b_X);
+				set_mem_bus_source(none_h, ALUm);
+				ctl.DLmux_sel = dl_sel_memory_bus_l;
 				ctl.DL_ld = 1;
 			end
 			ZEROPAGE_Y: begin
-				setDataBusSource(db_src_DLd);
-				do_alu(alu_adc, aluSel_a_data_bus, aluSel_b_Y);
-				setMemBusSource(NONE_h, ALUm);
-				ctl.DLmux_sel = dlSel_memory_bus_l;
+				set_data_bus_source(db_src_DLd);
+				do_alu(alu_adc, alu_sel_a_data_bus, alu_sel_b_Y);
+				set_mem_bus_source(none_h, ALUm);
+				ctl.DLmux_sel = dl_sel_memory_bus_l;
 				ctl.DL_ld = 1;
 			end
 			// #region Stack
 			BRK_IMP: begin
-				setReadMem();
-				setMemBusSource(IRQH, IRQL);
-				ctl.IRQLmux_sel = use_nmi_vector ? irqlSel_fb : irqlSel_ff;
+				set_read_mem();
+				set_mem_bus_source(IRQH, IRQL);
+				ctl.IRQLmux_sel = use_nmi_vector ? irql_sel_fb : irql_sel_ff;
 				ctl.PCH_ld = 1;
 			end
 			RTS_IMP:
 				ctl.PCL_inc = 1;
 			PHA_IMP: begin
-				setWriteMem();
-				setMemBusSource(Spagem, Sm);
-				setDataBusSource(db_src_A);
+				set_write_mem();
+				set_mem_bus_source(Spagem, Sm);
+				set_data_bus_source(db_src_A);
 				ctl.S_dec = 1;
 				next_state_path = IR_in;
 			end
 			PHP_IMP: begin
-				setWriteMem();
-				setMemBusSource(Spagem, Sm);
-				setDataBusSource(db_src_Pd);
+				set_write_mem();
+				set_mem_bus_source(Spagem, Sm);
+				set_data_bus_source(db_src_Pd);
 				ctl.S_dec = 1;
 				next_state_path = IR_in;
 			end
 			PLA_IMP: begin
-				setReadMem();
-				setMemBusSource(Spagem, Sm);
+				set_read_mem();
+				set_mem_bus_source(Spagem, Sm);
 				do_load('{A: 1, X: 0, Y: 0});
 				next_state_path = IR_in;
 			end
 			PLP_IMP: begin
-				setReadMem();
-				setMemBusSource(Spagem, Sm);
-				ctl.Pmux_sel = pSel_data_bus;
+				set_read_mem();
+				set_mem_bus_source(Spagem, Sm);
+				ctl.Pmux_sel = p_sel_data_bus;
 				ctl.P_ld = 1;
 				next_state_path = IR_in;
 			end
 			JSR_ABS: begin
-				setReadMem();
-				setMemBusSource(PCHm, PCLm);
-				ctl.PCLmux_sel = pclSel_DL_out;
+				set_read_mem();
+				set_mem_bus_source(PCHm, PCLm);
+				ctl.PCLmux_sel = pcl_sel_DL_out;
 				ctl.PCL_ld = 1;
 				ctl.PCH_ld = 1;
 			end
@@ -689,44 +689,44 @@ module control_signal
 			// #region IMM
 			ORA_IMM, AND_IMM, EOR_IMM, ADC_IMM,
 			LDA_IMM, CMP_IMM, SBC_IMM, SBC_IMM_U: begin
-				fetchAddressOpcode();
+				fetch_address_opcode();
 				run_group1 = 1;
 			end
 			CPX_IMM: begin
-				fetchAddressOpcode();
-				do_compare(aluSel_a_X);
+				fetch_address_opcode();
+				do_compare(alu_sel_a_X);
 			end
 			CPY_IMM: begin
-				fetchAddressOpcode();
-				do_compare(aluSel_a_Y);
+				fetch_address_opcode();
+				do_compare(alu_sel_a_Y);
 			end
 			LDX_IMM: begin
-				fetchAddressOpcode();
+				fetch_address_opcode();
 				do_load('{A: 0, X: 1, Y: 0});
 			end
 			LDY_IMM: begin
-				fetchAddressOpcode();
+				fetch_address_opcode();
 				do_load('{A: 0, X: 0, Y: 1});
 			end
 			// UO
 			ANC_IMMa, ANC_IMMb: begin
-				fetchAddressOpcode();
+				fetch_address_opcode();
 				do_anc();
 			end
 			ALR_IMM: begin
-				fetchAddressOpcode();
+				fetch_address_opcode();
 				do_alr();
 			end
 			ARR_IMM: begin
-				fetchAddressOpcode();
+				fetch_address_opcode();
 				do_arr();
 			end
 			LAX_IMM: begin
-				fetchAddressOpcode();
+				fetch_address_opcode();
 				do_load('{A: 1, X: 1, Y: 0});
 			end
 			AXS_IMM: begin
-				fetchAddressOpcode();
+				fetch_address_opcode();
 				do_axs();
 			end
 			// #endregion IMM
@@ -737,31 +737,31 @@ module control_signal
 			CLC_IMP, CLD_IMP, CLI_IMP, CLV_IMP,
 			SEC_IMP, SED_IMP, SEI_IMP: begin
 				case (state)
-					CLC_IMP: ctl_pvect.C = 0;
-					SEC_IMP: ctl_pvect.C = 1;
-					CLD_IMP: ctl_pvect.D = 0;
-					SED_IMP: ctl_pvect.D = 1;
-					CLI_IMP: ctl_pvect.I = 0;
-					SEI_IMP: ctl_pvect.I = 1;
-					CLV_IMP: ctl_pvect.V = 0;
+					CLC_IMP: ctl_Pvect.C = 0;
+					SEC_IMP: ctl_Pvect.C = 1;
+					CLD_IMP: ctl_Pvect.D = 0;
+					SED_IMP: ctl_Pvect.D = 1;
+					CLI_IMP: ctl_Pvect.I = 0;
+					SEI_IMP: ctl_Pvect.I = 1;
+					CLV_IMP: ctl_Pvect.V = 0;
 					default: ;
 				endcase
 				ctl.P_ld = 1;
 			end
 			DEX_IMP, DEY_IMP: begin
 				let to_x = state == DEX_IMP;
-				do_alu(alu_adc, to_x ? aluSel_a_X : aluSel_a_Y, aluSel_b_1);
+				do_alu(alu_adc, to_x ? alu_sel_a_X : alu_sel_a_Y, alu_sel_b_1);
 				ctl.b_invert = 1;
 				ctl.C_ctl = 1'b1;
-				setDataBusSource(db_src_ALUd);
+				set_data_bus_source(db_src_ALUd);
 				ctl.X_ld = to_x;
 				ctl.Y_ld = ~to_x;
 				mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 			end
 			INX_IMP, INY_IMP: begin
 				let to_x = state == INX_IMP;
-				do_alu(alu_adc, to_x ? aluSel_a_X : aluSel_a_Y, aluSel_b_1);
-				setDataBusSource(db_src_ALUd);
+				do_alu(alu_adc, to_x ? alu_sel_a_X : alu_sel_a_Y, alu_sel_b_1);
+				set_data_bus_source(db_src_ALUd);
 				ctl.X_ld = to_x;
 				ctl.Y_ld = ~to_x;
 				mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
@@ -775,7 +775,7 @@ module control_signal
 			end
 			// UO. Skip the operand
 			NOP_IMMa, NOP_IMMb, NOP_IMMc, NOP_IMMd, NOP_IMMe:
-				fetchAddressOpcode();
+				fetch_address_opcode();
 			ROL_ACC: begin
 				do_asl_acc();
 				ctl.C_ctl = P_in.C;
@@ -785,33 +785,33 @@ module control_signal
 				ctl.C_ctl = P_in.C;
 			end
 			TAX_IMP: begin
-				setDataBusSource(db_src_A);
+				set_data_bus_source(db_src_A);
 				ctl.X_ld = 1;
 				mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 			end
 			TAY_IMP: begin
-				setDataBusSource(db_src_A);
+				set_data_bus_source(db_src_A);
 				ctl.Y_ld = 1;
 				mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 			end
 			TSX_IMP: begin
-				setDataBusSource(db_src_Sd);
+				set_data_bus_source(db_src_Sd);
 				do_load('{A: 0, X: 1, Y: 0});
 			end
 			TXA_IMP: begin
-				ctl.ALU_Amux_sel = aluSel_a_X;
-				setDataBusSource(db_src_X);
+				ctl.ALU_Amux_sel = alu_sel_a_X;
+				set_data_bus_source(db_src_X);
 				ctl.A_ld = 1;
 				mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 			end
 			TYA_IMP: begin
-				ctl.ALU_Amux_sel = aluSel_a_Y;
-				setDataBusSource(db_src_Y);
+				ctl.ALU_Amux_sel = alu_sel_a_Y;
+				set_data_bus_source(db_src_Y);
 				ctl.A_ld = 1;
 				mask_alu_p('{N: 1, V: 0, Z: 1, C: 0});
 			end
 			TXS_IMP: begin
-				setDataBusSource(db_src_X);
+				set_data_bus_source(db_src_X);
 				ctl.S_ld = 1;
 			end
 			// #endregion IMP/ACC
@@ -824,24 +824,24 @@ module control_signal
 			CMP_ZPG, CMP_ZPX, CMP_ABS, CMP_ABX, CMP_ABY,
 			SBC_ZPG, SBC_ZPX, SBC_ABS, SBC_ABX, SBC_ABY: begin
 				fix_page = 1;
-				setReadMem();
-				setMemBusSource(DHm, DLm);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
 				run_group1 = 1;
 			end
 			BIT_ZPG, BIT_ABS: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
-				do_alu(alu_and, aluSel_a_A, aluSel_b_data_bus);
-				ctl.Amux_sel = aSel_ALU_out;
-				ctl_pvect.N = mem_data[7];
-				ctl_pvect.V = mem_data[6];
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
+				do_alu(alu_and, alu_sel_a_A, alu_sel_b_data_bus);
+				ctl.Amux_sel = a_sel_ALU_out;
+				ctl_Pvect.N = mem_data[7];
+				ctl_Pvect.V = mem_data[6];
 				mask_alu_p('{N: 0, V: 0, Z: 1, C: 0});
 			end
 			CPX_ZPG, CPX_ABS, CPY_ZPG, CPY_ABS: begin
 				page_invalid_state = page_normal;
-				setReadMem();
-				setMemBusSource(DHm, DLm);
-				do_compare(state inside {CPX_ZPG, CPX_ABS} ? aluSel_a_X : aluSel_a_Y);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
+				do_compare(state inside {CPX_ZPG, CPX_ABS} ? alu_sel_a_X : alu_sel_a_Y);
 			end
 			// UO. Read the operand like LDA would, but keep nothing
 			NOP_ABXa, NOP_ABXb, NOP_ABXc, NOP_ABXd, NOP_ABXe, NOP_ABXf,
@@ -849,21 +849,21 @@ module control_signal
 			NOP_ZPXa, NOP_ZPXb, NOP_ZPXc, NOP_ZPXd, NOP_ZPXe, NOP_ZPXf,
 			NOP_ABS: begin
 				fix_page = 1;
-				setReadMem();
-				setMemBusSource(DHm, DLm);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
 			end
 			LDX_ABY,
 			LDX_ZPG, LDX_ZPY, LDX_ABS: begin
 				fix_page = 1;
-				setReadMem();
-				setMemBusSource(DHm, DLm);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
 				do_load('{A: 0, X: 1, Y:0});
 			end
 			LDY_ABX,
 			LDY_ZPG, LDY_ZPX, LDY_ABS: begin
 				fix_page = 1;
-				setReadMem();
-				setMemBusSource(DHm, DLm);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
 				do_load('{A: 0, X: 0, Y:1});
 			end
 			ASL_ZPG, ASL_ZPX, ASL_ABS, ASL_ABX,
@@ -881,17 +881,17 @@ module control_signal
 			ISC_ZPG, ISC_ZPX, ISC_ABS, ISC_ABX, ISC_ABY: begin
 				// Write the unchanged value back while modifying, like the
 				// NMOS 6502
-				setWriteMem();
-				setMemBusSource(DHm, DLm);
-				setDataBusSource(db_src_TLd);
+				set_write_mem();
+				set_mem_bus_source(DHm, DLm);
+				set_data_bus_source(db_src_TLd);
 				run_group2 = 1;
 			end
 			// UO
 			LAX_ABY,
 			LAX_ZPG, LAX_ZPY, LAX_ABS: begin
 				fix_page = 1;
-				setReadMem();
-				setMemBusSource(DHm, DLm);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
 				do_load('{A: 1, X: 1, Y: 0});
 			end
 			// #endregion
@@ -899,28 +899,28 @@ module control_signal
 			STA_ZPG, STA_ZPX, STA_ABS, STA_ABX, STA_ABY,
 			STX_ZPG, STX_ZPY, STX_ABS,
 			STY_ZPG, STY_ZPX, STY_ABS: begin
-				setWriteMem();
-				setMemBusSource(DHm, DLm);
+				set_write_mem();
+				set_mem_bus_source(DHm, DLm);
 				case (state_opcode.group)
-					group_1: setDataBusSource(db_src_A);
-					group_2: setDataBusSource(db_src_X);
-					group_0: setDataBusSource(db_src_Y);
+					group_1: set_data_bus_source(db_src_A);
+					group_2: set_data_bus_source(db_src_X);
+					group_0: set_data_bus_source(db_src_Y);
 					default: ;
 				endcase
 			end
 			// UO
 			SAX_ZPG, SAX_ZPY, SAX_ABS: begin
-				setWriteMem();
-				setMemBusSource(DHm, DLm);
+				set_write_mem();
+				set_mem_bus_source(DHm, DLm);
 				do_sax();
 			end
 			// #endregion
 			// #region UO read-modify-write, modify step
 			SLO_XID, RLA_XID, SRE_XID, RRA_XID, DCP_XID, ISC_XID,
 			SLO_IDY, RLA_IDY, SRE_IDY, RRA_IDY, DCP_IDY, ISC_IDY: begin
-				setWriteMem();
-				setMemBusSource(THm, TLm);
-				setDataBusSource(db_src_DLd);
+				set_write_mem();
+				set_mem_bus_source(THm, TLm);
+				set_data_bus_source(db_src_DLd);
 				run_group2 = 1;
 				group2_in_DL = 1;
 			end
@@ -930,27 +930,27 @@ module control_signal
 			ORA_XID, AND_XID, EOR_XID, ADC_XID,
 			LDA_XID, CMP_XID, SBC_XID: begin
 				page_invalid_state = page_normal;
-				setReadMem();
-				setMemBusSource(THm, TLm);
+				set_read_mem();
+				set_mem_bus_source(THm, TLm);
 				run_group1 = 1;
 			end
 			STA_XID: begin
 				page_invalid_state = page_normal;
-				setWriteMem();
-				setMemBusSource(THm, TLm);
-				setDataBusSource(db_src_A);
+				set_write_mem();
+				set_mem_bus_source(THm, TLm);
+				set_data_bus_source(db_src_A);
 			end
 			// UO
 			LAX_XID: begin
 				page_invalid_state = page_normal;
-				setReadMem();
-				setMemBusSource(THm, TLm);
+				set_read_mem();
+				set_mem_bus_source(THm, TLm);
 				do_load('{A: 1, X: 1, Y: 0});
 			end
 			SAX_XID: begin
 				page_invalid_state = page_normal;
-				setWriteMem();
-				setMemBusSource(THm, TLm);
+				set_write_mem();
+				set_mem_bus_source(THm, TLm);
 				do_sax();
 			end
 			// #endregion XID
@@ -959,8 +959,8 @@ module control_signal
 			// fixup state reads again once TH is fixed.
 			ORA_IDY, AND_IDY, EOR_IDY, ADC_IDY,
 			LDA_IDY, CMP_IDY, SBC_IDY: begin
-				setReadMem();
-				setMemBusSource(THm, TLm);
+				set_read_mem();
+				set_mem_bus_source(THm, TLm);
 				if (page_invalid_state != page_normal)
 					ctl.TH_inc = 1;
 				else
@@ -968,15 +968,15 @@ module control_signal
 			end
 			// The write is always in the fixup state
 			STA_IDY: begin
-				setReadMem();
-				setMemBusSource(THm, TLm);
+				set_read_mem();
+				set_mem_bus_source(THm, TLm);
 				if (page_invalid_state != page_normal)
 					ctl.TH_inc = 1;
 			end
 			// UO
 			LAX_IDY: begin
-				setReadMem();
-				setMemBusSource(THm, TLm);
+				set_read_mem();
+				set_mem_bus_source(THm, TLm);
 				if (page_invalid_state != page_normal)
 					ctl.TH_inc = 1;
 				else
@@ -985,25 +985,25 @@ module control_signal
 			// #endregion
 			// #region JMP
 			JMP_ABS: begin
-				setReadMem();
-				setMemBusSource(PCHm, PCLm);
+				set_read_mem();
+				set_mem_bus_source(PCHm, PCLm);
 				ctl.PCH_ld = 1;
-				ctl.PCLmux_sel = pclSel_DL_out;
+				ctl.PCLmux_sel = pcl_sel_DL_out;
 				ctl.PCL_ld = 1;
 			end
 			JMP_IND: begin
-				setReadMem();
-				setMemBusSource(DHm, DLm);
+				set_read_mem();
+				set_mem_bus_source(DHm, DLm);
 				ctl.PCH_ld = 1;
-				ctl.PCLmux_sel = pclSel_TL_out;
+				ctl.PCLmux_sel = pcl_sel_TL_out;
 				ctl.PCL_ld = 1;
 			end
 			// #endregion JMP
 			// Reads $ffff forever, as the 6502 does
 			JAMMED: begin
-				setReadMem();
-				setMemBusSource(IRQH, IRQL);
-				ctl.IRQLmux_sel = irqlSel_ff;
+				set_read_mem();
+				set_mem_bus_source(IRQH, IRQL);
+				ctl.IRQLmux_sel = irql_sel_ff;
 			end
 			default: unhandled_state = 1;
 		endcase
@@ -1016,7 +1016,7 @@ module control_signal
 		if (run_group2) do_group2_modify(group2_in_DL);
 
 		unique case (data_bus_source)
-			NONE_d: ;
+			none_d: ;
 			db_src_X: ctl.X_en = 1;
 			db_src_Y: ctl.Y_en = 1;
 			db_src_Sd: ctl.Sd_en = 1;
@@ -1033,7 +1033,7 @@ module control_signal
 		endcase
 
 		unique case (membus_h_source)
-			NONE_h: ;
+			none_h: ;
 			Spagem: ctl.Spagem_en = 1;
 			PCHm: ctl.PCHm_en = 1;
 			DHm: ctl.DHm_en = 1;
@@ -1042,7 +1042,7 @@ module control_signal
 		endcase
 
 		unique case (membus_l_source)
-			NONE_l: ;
+			none_l: ;
 			Sm: ctl.Sm_en = 1;
 			ALUm: ctl.ALUm_en = 1;
 			PCLm: ctl.PCLm_en = 1;
@@ -1053,7 +1053,7 @@ module control_signal
 
 		// RDY only holds up reads. A stalled cycle keeps driving the buses, but
 		// changes no register, so it can run again.
-		stall = ~rdy & ctl.mem_rW;
+		stall = ~rdy & ctl.mem_rw;
 		if (stall) begin
 			{ctl.X_ld, ctl.Y_ld, ctl.A_ld, ctl.P_ld, ctl.IR_ld} = '0;
 			{ctl.S_ld, ctl.S_inc, ctl.S_dec} = '0;

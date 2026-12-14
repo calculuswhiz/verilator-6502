@@ -1,14 +1,14 @@
 package VerilatedVcdC
 
-ptr :: distinct rawptr
+Ptr :: distinct rawptr
 
-foreign import MyVerilatedVcdC {"system:c++", "../../../../obj_dir/libverilated.a", "../../../../obj_dir/VerilatedVcdC.binding.a"}
+foreign import VerilatedVcdC_lib {"system:c++", "../../../../obj_dir/libverilated.a", "../../../../obj_dir/VerilatedVcdC.binding.a"}
 
 @(default_calling_convention = "c")
-foreign MyVerilatedVcdC {
-	VerilatedVcd_create :: proc() -> ptr ---
-	VerilatedVcd_destroy :: proc(instance: ptr) ---
+foreign VerilatedVcdC_lib {
+	VerilatedVcd_create :: proc() -> Ptr ---
+	VerilatedVcd_destroy :: proc(instance: Ptr) ---
 
-	VerilatedVcd_open :: proc(instance: ptr, fileName: cstring) ---
-	VerilatedVcd_dump :: proc(instance: ptr, timestamp: int) ---
+	VerilatedVcd_open :: proc(instance: Ptr, file_name: cstring) ---
+	VerilatedVcd_dump :: proc(instance: Ptr, timestamp: int) ---
 }

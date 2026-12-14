@@ -33,13 +33,13 @@ main :: proc() {
 		fmt.eprintln("usage: generateBindings <module> <V<module>.h> <out.cpp> <out.odin> <odin package>")
 		os.exit(2)
 	}
-	module, headerPath, cppPath, odinPath, odinPackage :=
+	module, header_path, cpp_path, odin_path, odin_package :=
 		os.args[1], os.args[2], os.args[3], os.args[4], os.args[5]
 	model := fmt.aprintf("V%s", module)
 
-	header, err := os.read_entire_file(headerPath, context.allocator)
+	header, err := os.read_entire_file(header_path, context.allocator)
 	if err != nil {
-		fmt.eprintfln("can't read %s: %v", headerPath, err)
+		fmt.eprintfln("can't read %s: %v", header_path, err)
 		os.exit(1)
 	}
 
@@ -49,25 +49,25 @@ main :: proc() {
 		if !strings.has_prefix(line, "VL_IN") && !strings.has_prefix(line, "VL_OUT") do continue
 		port, ok := parse_port(line)
 		if !ok {
-			fmt.eprintfln("%s: can't parse port declaration `%s`", headerPath, line)
+			fmt.eprintfln("%s: can't parse port declaration `%s`", header_path, line)
 			os.exit(1)
 		}
 		append(&ports, port)
 	}
 	if len(ports) == 0 {
-		fmt.eprintfln("%s: no ports found", headerPath)
+		fmt.eprintfln("%s: no ports found", header_path)
 		os.exit(1)
 	}
 
 	// The Odin file links the archive by a path relative to itself.
-	outDir := filepath.dir(cppPath)
-	archiveRel := relative_to(odinPath, fmt.tprintf("%s/%s.binding.a", outDir, model))
-	modelRel := relative_to(odinPath, fmt.tprintf("%s/lib%s.a", outDir, model))
+	out_dir := filepath.dir(cpp_path)
+	archive_rel := relative_to(odin_path, fmt.tprintf("%s/%s.binding.a", out_dir, model))
+	model_rel := relative_to(odin_path, fmt.tprintf("%s/lib%s.a", out_dir, model))
 
-	header_comment := fmt.tprintf("GENERATED from %s by scripts/generateBindings.odin. DO NOT EDIT.", headerPath)
-	write_if_changed(cppPath, gen_cpp(model, ports[:], header_comment))
-	vcdImport := relative_to(odinPath, VCD_PACKAGE)
-	write_if_changed(odinPath, gen_odin(model, odinPackage, archiveRel, modelRel, vcdImport, ports[:], header_comment))
+	header_comment := fmt.tprintf("GENERATED from %s by scripts/generateBindings.odin. DO NOT EDIT.", header_path)
+	write_if_changed(cpp_path, gen_cpp(model, ports[:], header_comment))
+	vcd_import := relative_to(odin_path, VCD_PACKAGE)
+	write_if_changed(odin_path, gen_odin(model, odin_package, archive_rel, model_rel, vcd_import, ports[:], header_comment))
 }
 
 @(private = "file")
@@ -173,23 +173,23 @@ gen_cpp :: proc(model: string, ports: []Port, header_comment: string) -> string 
 
 @(private = "file")
 gen_odin :: proc(
-	model, pkg, archiveRel, modelRel, vcdImport: string,
+	model, pkg, archive_rel, model_rel, vcd_import: string,
 	ports: []Port,
 	header_comment: string,
 ) -> string {
 	b := strings.builder_make()
 	w :: fmt.sbprintf
 	w(&b, "package %s\n\n// %s\n\n", pkg, header_comment)
-	w(&b, "import \"%s\"\n\n", vcdImport)
-	w(&b, "foreign import %s_lib {{\"system:c++\", \"%s\", \"%s\"}\n\n", model, archiveRel, modelRel)
+	w(&b, "import \"%s\"\n\n", vcd_import)
+	w(&b, "foreign import %s_lib {{\"system:c++\", \"%s\", \"%s\"}\n\n", model, archive_rel, model_rel)
 	w(&b, "%s :: distinct rawptr\n\n", model)
 
-	nameWidth := 0
-	for p in ports do nameWidth = max(nameWidth, len(p.odin_name))
+	name_width := 0
+	for p in ports do name_width = max(name_width, len(p.odin_name))
 	w(&b, "// Pointers to every port of the model. Valid until destroy().\n")
 	w(&b, "%s_Ports :: struct {{\n", model)
 	for p in ports {
-		w(&b, "\t%s:%s ^%s, // %s [%d:%d]\n", p.odin_name, strings.repeat(" ", nameWidth - len(p.odin_name)), p.odin_type, p.direction, p.msb, p.lsb)
+		w(&b, "\t%s:%s ^%s, // %s [%d:%d]\n", p.odin_name, strings.repeat(" ", name_width - len(p.odin_name)), p.odin_type, p.direction, p.msb, p.lsb)
 	}
 	w(&b, "}\n\n")
 
@@ -198,18 +198,18 @@ gen_odin :: proc(
 	w(&b, "\tcreate :: proc() -> %s ---\n", model)
 	w(&b, "\tdestroy :: proc(instance: %s) ---\n", model)
 	w(&b, "\teval :: proc(instance: %s) ---\n", model)
-	w(&b, "\ttrace :: proc(instance: %s, vcd: VerilatedVcdC.ptr, levels: i32) ---\n", model)
+	w(&b, "\ttrace :: proc(instance: %s, vcd: VerilatedVcdC.Ptr, levels: i32) ---\n", model)
 	w(&b, "\tports :: proc(instance: %s) -> %s_Ports ---\n", model, model)
 	w(&b, "}\n")
 	return strings.to_string(b)
 }
 
-// Path of `target` as seen from the directory containing `fromFile`.
+// Path of `target` as seen from the directory containing `from_file`.
 @(private = "file")
-relative_to :: proc(fromFile, target: string) -> string {
-	rel, err := filepath.rel(filepath.dir(fromFile), target)
+relative_to :: proc(from_file, target: string) -> string {
+	rel, err := filepath.rel(filepath.dir(from_file), target)
 	if err != nil {
-		fmt.eprintfln("can't relate %s to %s: %v", fromFile, target, err)
+		fmt.eprintfln("can't relate %s to %s: %v", from_file, target, err)
 		os.exit(1)
 	}
 	return rel

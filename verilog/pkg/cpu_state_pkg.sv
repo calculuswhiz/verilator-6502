@@ -247,7 +247,7 @@ package cpu_state_pkg;
 		NOP_ABXd = 12'h07C,
 		NOP_ABXe = 12'h0DC,
 		NOP_ABXf = 12'h0FC,
-		fetch = 12'h102,
+		FETCH = 12'h102,
 		BUS_NOP = 12'h104,
 		ABSOLUTE_1 = 12'h105,
 		ABSOLUTE_2 = 12'h106,
@@ -296,9 +296,9 @@ package cpu_state_pkg;
 		JSR_ABS_2 = 12'h320,
 		JSR_ABS_3 = 12'h420,
 		JSR_ABS_4 = 12'h520,
-		boot_1 = 12'hf00,
-		boot_2 = 12'hf01,
-		boot_3 = 12'hf02,
+		BOOT_1 = 12'hf00,
+		BOOT_2 = 12'hf01,
+		BOOT_3 = 12'hf02,
 		JAMMED = 12'hffe,
 		ERROR = 12'hfff
 	} cpu_state_t;

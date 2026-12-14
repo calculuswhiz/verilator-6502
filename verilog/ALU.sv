@@ -4,7 +4,7 @@ module ALU
 	input [7:0] a,
 	input [7:0] b,
 	input b_invert,
-	input carryIn,
+	input carry_in,
 
 	input aluop_t operation,
 
@@ -40,12 +40,12 @@ module ALU
 
 	logic [8:0] result;
 
-	// Part of the control -> ALU -> flags -> control loop (see topLevel's alu_flags)
+	// Part of the control -> ALU -> flags -> control loop (see topLevel's ALU_flags)
 	/* verilator lint_off UNOPTFLAT */
 	always_comb begin
 		case (operation)
 			alu_adc:
-				result = 9'(a) + b_2_prime + 9'(carryIn);
+				result = 9'(a) + b_2_prime + 9'(carry_in);
 			alu_eor:
 				result = 9'(a) ^ b_2_prime;
 			alu_ora:
@@ -53,7 +53,7 @@ module ALU
 			alu_and:
 				result = 9'(a) & b_2_prime;
 			alu_ror, alu_alr, alu_arr:
-				result = {b_2_prime[0], carryIn, b_2_prime[7:1]};
+				result = {b_2_prime[0], carry_in, b_2_prime[7:1]};
 			default:
 				result = 9'(a);
 		endcase
