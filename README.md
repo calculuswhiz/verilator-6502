@@ -1,4 +1,4 @@
-# 6502 on verilator
+# sv-6502
 
 This project is a continuation on the work I did [here](https://github.com/calculuswhiz/xilinx-6502). That project is very outdated and broken, but maybe you can use some of the xilinx stuff for easier setup.
 
