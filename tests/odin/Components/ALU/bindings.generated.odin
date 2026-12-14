@@ -13,7 +13,7 @@ VALU_Ports :: struct {
 	a:         ^u8, // input [7:0]
 	b:         ^u8, // input [7:0]
 	b_invert:  ^u8, // input [0:0]
-	carryIn:   ^u8, // input [0:0]
+	carry_in:  ^u8, // input [0:0]
 	operation: ^u8, // input [3:0]
 	flags:     ^u8, // output [3:0]
 	f:         ^u8, // output [7:0]
@@ -24,6 +24,6 @@ foreign VALU_lib {
 	create :: proc() -> VALU ---
 	destroy :: proc(instance: VALU) ---
 	eval :: proc(instance: VALU) ---
-	trace :: proc(instance: VALU, vcd: VerilatedVcdC.ptr, levels: i32) ---
+	trace :: proc(instance: VALU, vcd: VerilatedVcdC.Ptr, levels: i32) ---
 	ports :: proc(instance: VALU) -> VALU_Ports ---
 }

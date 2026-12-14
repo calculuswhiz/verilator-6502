@@ -7,7 +7,7 @@ import "core:fmt"
 main :: proc() {
 	space := [0x100]int{}
 
-	toAnalyze := [?]int {
+	to_analyze := [?]int {
 		PcState.JSR_ABS,
 		PcState.RTS_IMP,
 		PcState.BRK_IMP,
@@ -121,7 +121,7 @@ main :: proc() {
 		PcState.SAX_ABS,
 	}
 
-	for code in toAnalyze {
+	for code in to_analyze {
 		space[code] = 1
 	}
 

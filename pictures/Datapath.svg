@@ -43,12 +43,12 @@
 <text x="660" y="92" class="lgd">PCL_inc counts all 16 bits of PC; reset loads $fffc.</text>
 <text x="660" y="112" class="lgd">P bit 5 always reads 1; bit 4 (B) reads 0 but is pushed as P_B.</text>
 <text x="660" y="132" class="lgd">$ff and $fe/$ff or $fa/$fb address the BRK/IRQ or NMI vector.</text>
-<text x="660" y="152" class="lgd">mem_rData also goes to CTL, to decode the next opcode early.</text>
+<text x="660" y="152" class="lgd">mem_rdata also goes to CTL, to decode the next opcode early.</text>
 <rect class="ctlbox" x="1280.7" y="34" width="640.0" height="118"/>
 <text x="1600.7" y="74" class="name" text-anchor="middle">CTL</text>
-<text x="1600.7" y="100" class="ctl2" text-anchor="middle">in: IR, P, ALU flags and A-input sign, mem_rData (next opcode), NMI, IRQ, RDY</text>
-<text x="1600.7" y="118" class="ctl2" text-anchor="middle">out: every *_ld *_inc *_dec *_en *_sel, aluop, b_invert, C_in, P_B,</text>
-<text x="1600.7" y="136" class="ctl2" text-anchor="middle">mem_rW, ctl_pvect, ctl_irvect, DH_rst_n, PC_reset_n</text>
+<text x="1600.7" y="100" class="ctl2" text-anchor="middle">in: IR, P, ALU flags and A-input sign, mem_rdata (next opcode), NMI, IRQ, RDY</text>
+<text x="1600.7" y="118" class="ctl2" text-anchor="middle">out: every *_ld *_inc *_dec *_en *_sel, ALU_op, b_invert, C_in, P_B,</text>
+<text x="1600.7" y="136" class="ctl2" text-anchor="middle">mem_rw, ctl_Pvect, ctl_IRvect, DH_rst_n, PC_reset_n</text>
 <polygon class="mux" points="458.2,398.0 480.2,406.8 480.2,433.2 458.2,442.0"/>
 <text x="461.2" y="415.5" class="pin" text-anchor="start">0</text>
 <polyline class="w" points="438.2,200.0 438.2,412.0 458.2,412.0"/>
@@ -163,7 +163,7 @@
 <text x="1265.4" y="430.0" class="name" text-anchor="middle">ALU</text>
 <polyline class="w" points="1175.4,330.0 1193.4,330.0 1193.4,375.0 1213.4,375.0"/>
 <polyline class="w" points="1175.4,530.0 1193.4,530.0 1193.4,465.0 1213.4,465.0"/>
-<text x="1261.4" y="507.0" class="ctl" text-anchor="middle">aluop b_invert C_in</text>
+<text x="1261.4" y="507.0" class="ctl" text-anchor="middle">ALU_op b_invert C_in</text>
 <text x="1257.4" y="333.0" class="note" text-anchor="middle">flags NVZC → CTL</text>
 <polyline class="w" points="1309.4,420.0 1339.4,420.0"/>
 <circle class="dot" cx="1325.4" cy="420.0" r="3.2"/>
@@ -341,7 +341,7 @@
 <circle class="dot" cx="2535.4" cy="200.0" r="3.2"/>
 <text x="2558.4" y="431.5" class="pin" text-anchor="start">0</text>
 <polyline class="w" points="2547.4,428.0 2555.4,428.0"/>
-<text x="2544.4" y="432.0" class="lbl" text-anchor="end">ctl_pvect</text>
+<text x="2544.4" y="432.0" class="lbl" text-anchor="end">ctl_Pvect</text>
 <polyline class="ctlw" points="2566.4,437.6 2566.4,460.0"/>
 <text x="2570.4" y="464.0" class="sel" text-anchor="start">Pmux_sel</text>
 <rect class="reg" x="2595.4" y="388.0" width="72" height="64"/>
@@ -358,7 +358,7 @@
 <circle class="dot" cx="2797.4" cy="200.0" r="3.2"/>
 <text x="2820.4" y="431.5" class="pin" text-anchor="start">1</text>
 <polyline class="w" points="2809.4,428.0 2817.4,428.0"/>
-<text x="2806.4" y="432.0" class="lbl" text-anchor="end">ctl_irvect</text>
+<text x="2806.4" y="432.0" class="lbl" text-anchor="end">ctl_IRvect</text>
 <polyline class="ctlw" points="2828.4,437.6 2828.4,460.0"/>
 <text x="2832.4" y="464.0" class="sel" text-anchor="start">IRmux_sel</text>
 <rect class="reg" x="2857.4" y="388.0" width="72" height="64"/>
@@ -399,13 +399,13 @@
 <text x="280.0" y="789.0" class="memt" text-anchor="middle">Memory</text>
 <polyline class="w" points="215.0,200.0 215.0,760.0"/>
 <circle class="dot" cx="215.0" cy="200.0" r="3.2"/>
-<text x="211.0" y="752.0" class="lbl" text-anchor="end">mem_wData</text>
+<text x="211.0" y="752.0" class="lbl" text-anchor="end">mem_wdata</text>
 <polyline class="drv" points="255.0,760.0 255.0,201.5"/>
 <polygon class="drvh" points="255.0,201.5 250.0,212.5 260.0,212.5"/>
 <text x="259.0" y="224.0" class="en" text-anchor="start"></text>
-<text x="259.0" y="240.0" class="en" text-anchor="start">mem_rW &amp;</text>
+<text x="259.0" y="240.0" class="en" text-anchor="start">mem_rw &amp;</text>
 <text x="259.0" y="253.0" class="en" text-anchor="start">memd_en</text>
-<text x="261.0" y="350.0" class="lbl" text-anchor="start">mem_rData</text>
+<text x="261.0" y="350.0" class="lbl" text-anchor="start">mem_rdata</text>
 <polyline class="w" points="305.0,640.0 305.0,760.0"/>
 <circle class="dot" cx="305.0" cy="640.0" r="3.2"/>
 <polyline class="w" points="345.0,700.0 345.0,760.0"/>

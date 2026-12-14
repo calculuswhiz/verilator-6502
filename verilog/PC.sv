@@ -3,12 +3,12 @@ module PC
 (
 	input clk,
 
-	input load_pc_h,
-	input load_pc_l,
+	input load_PC_h,
+	input load_PC_l,
 
-	input L_inc,
-	input H_inc,
-	input H_dec,
+	input l_inc,
+	input h_inc,
+	input h_dec,
 
 	input word_t PC_in,    
 	input reset_n,
@@ -27,18 +27,18 @@ module PC
 	always_ff @(posedge clk) begin
 		priority if (~reset_n)
 			data <= RESET_VECTOR;
-		else if (L_inc)
+		else if (l_inc)
 			data <= data + 1'b1;
-		else if (H_inc) begin
+		else if (h_inc) begin
 			data.h <= data.h + 1'b1;
 			data.l <= data.l;
-		end else if (H_dec) begin 
+		end else if (h_dec) begin 
 			data.h <= data.h - 1'b1;
 			data.l <= data.l;
 		end else begin
 			data <= {
-				load_pc_h ? PC_in.h : data.h,
-				load_pc_l ? PC_in.l : data.l
+				load_PC_h ? PC_in.h : data.h,
+				load_PC_l ? PC_in.l : data.l
 			};
 		end
 	end

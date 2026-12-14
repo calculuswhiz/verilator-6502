@@ -14,8 +14,8 @@ cycle_clock :: proc(reg: VCountReg) {
 
 @(test)
 test_CountReg :: proc(t: ^testing.T) {
-	verilatorContext := VerilatedContext.create()
-	defer VerilatedContext.destroy(verilatorContext)
+	verilator_context := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilator_context)
 
 	reg := create()
 	defer destroy(reg)
@@ -24,10 +24,10 @@ test_CountReg :: proc(t: ^testing.T) {
 
 	p.clk^ = 0
 	p.load_l^ = 0
-	p.L_inc^ = 0
-	p.H_inc^ = 0
-	p.H_dec^ = 0
-	p.H_rst_n^ = 1
+	p.l_inc^ = 0
+	p.h_inc^ = 0
+	p.h_dec^ = 0
+	p.h_rst_n^ = 1
 	eval(reg)
 	testing.expect_value(t, p.reg_out^, 0)
 
@@ -45,37 +45,37 @@ test_CountReg :: proc(t: ^testing.T) {
 	testing.expect_value(t, p.reg_out^, 0x1234)
 	p.load_h^ = 0
 
-	p.L_inc^ = 1
+	p.l_inc^ = 1
 	cycle_clock(reg)
 
 	testing.expect_value(t, p.reg_out^, 0x1235)
-	p.L_inc^ = 0
+	p.l_inc^ = 0
 
-	p.H_inc^ = 1
+	p.h_inc^ = 1
 	cycle_clock(reg)
 
 	testing.expect_value(t, p.reg_out^, 0x1335)
-	p.H_inc^ = 0
+	p.h_inc^ = 0
 
-	p.H_dec^ = 1
+	p.h_dec^ = 1
 	cycle_clock(reg)
 
 	testing.expect_value(t, p.reg_out^, 0x1235)
-	p.H_dec^ = 0
+	p.h_dec^ = 0
 
-	p.H_rst_n^ = 0
+	p.h_rst_n^ = 0
 	cycle_clock(reg)
 
 	testing.expect_value(t, p.reg_out^, 0x0035)
 
-	p.H_rst_n^ = 0
+	p.h_rst_n^ = 0
 	p.load_l^ = 1
 	p.reg_in^ = 0x78
 	cycle_clock(reg)
 
 	testing.expect_value(t, p.reg_out^, 0x0078)
 	p.load_l^ = 0
-	p.H_rst_n^ = 1
+	p.h_rst_n^ = 1
 
 	// Increment L wraps within the page, without carrying into H
 	p.reg_in^ = 0x12ff
@@ -84,9 +84,9 @@ test_CountReg :: proc(t: ^testing.T) {
 	cycle_clock(reg)
 	p.load_h^ = 0
 	p.load_l^ = 0
-	p.L_inc^ = 1
+	p.l_inc^ = 1
 	cycle_clock(reg)
 
 	testing.expect_value(t, p.reg_out^, 0x1200)
-	p.L_inc^ = 0
+	p.l_inc^ = 0
 }

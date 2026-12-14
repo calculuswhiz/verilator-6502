@@ -244,7 +244,7 @@ NOP_ABXc :: 0x05C
 NOP_ABXd :: 0x07C
 NOP_ABXe :: 0x0DC
 NOP_ABXf :: 0x0FC
-fetch :: 0x102
+FETCH :: 0x102
 BUS_NOP :: 0x104
 ABSOLUTE_1 :: 0x105
 ABSOLUTE_2 :: 0x106
@@ -293,8 +293,8 @@ JSR_ABS_1 :: 0x220
 JSR_ABS_2 :: 0x320
 JSR_ABS_3 :: 0x420
 JSR_ABS_4 :: 0x520
-boot_1 :: 0xf00
-boot_2 :: 0xf01
-boot_3 :: 0xf02
+BOOT_1 :: 0xf00
+BOOT_2 :: 0xf01
+BOOT_3 :: 0xf02
 JAMMED :: 0xffe
 ERROR :: 0xfff

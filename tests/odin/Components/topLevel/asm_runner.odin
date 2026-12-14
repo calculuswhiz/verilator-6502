@@ -178,49 +178,49 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 
 	prog: Asm_Program
 	prog.asm_path = fmt.aprintf("%s%s.test.asm", ROM_DIR, name)
-	romPath := fmt.aprintf("%s%s.test.o65", OUT_DIR, name)
-	listPath := fmt.aprintf("%s%s.test.lst", OUT_DIR, name)
-	labelPath := fmt.aprintf("%s%s.test.lbl", OUT_DIR, name)
-	vcdPath := fmt.aprintf("./vcd_out/%s_test.vcd", name)
+	rom_path := fmt.aprintf("%s%s.test.o65", OUT_DIR, name)
+	list_path := fmt.aprintf("%s%s.test.lst", OUT_DIR, name)
+	label_path := fmt.aprintf("%s%s.test.lbl", OUT_DIR, name)
+	vcd_path := fmt.aprintf("./vcd_out/%s_test.vcd", name)
 
-	if !assemble(t, prog.asm_path, romPath, listPath, labelPath) do return
-	if !load_labels(t, &prog, labelPath) do return
-	if !load_listing(t, &prog, listPath) do return
+	if !assemble(t, prog.asm_path, rom_path, list_path, label_path) do return
+	if !load_labels(t, &prog, label_path) do return
+	if !load_listing(t, &prog, list_path) do return
 	if !load_expectations(t, &prog) do return
 
 	buffer: [0x1_0000]u8
-	rom, rom_err := os.read_entire_file(romPath, context.allocator)
+	rom, rom_err := os.read_entire_file(rom_path, context.allocator)
 	if rom_err != nil {
-		fail(t, "can't read %s: %v", romPath, rom_err)
+		fail(t, "can't read %s: %v", rom_path, rom_err)
 		return
 	}
 	copy(buffer[:], rom)
-	testMap := TestMap.initMap(&buffer, StandardProgramRomAddr)
+	test_map := TestMap.init_map(&buffer, STANDARD_PROGRAM_ROM_ADDR)
 
-	verilatorContext := VerilatedContext.create()
-	defer VerilatedContext.destroy(verilatorContext)
+	verilator_context := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilator_context)
 	Verilated.traceEverOn(true)
 
 	top := create()
 	defer destroy(top)
 	p := ports(top)
 
-	vcdOut := VerilatedVcdC.VerilatedVcd_create()
-	trace(top, vcdOut, 99)
-	VerilatedVcdC.VerilatedVcd_open(vcdOut, strings.clone_to_cstring(vcdPath))
-	defer VerilatedVcdC.VerilatedVcd_destroy(vcdOut)
+	vcd_out := VerilatedVcdC.VerilatedVcd_create()
+	trace(top, vcd_out, 99)
+	VerilatedVcdC.VerilatedVcd_open(vcd_out, strings.clone_to_cstring(vcd_path))
+	defer VerilatedVcdC.VerilatedVcd_destroy(vcd_out)
 
-	counter := reset(t, top, testMap, vcdOut, true)
+	counter := reset(t, top, test_map, vcd_out, true)
 
-	trapLaps := 0
+	trap_laps := 0
 	writes: [dynamic]Bus_Write
 	// The address on the bus in each cycle of the instruction
 	addresses: [dynamic]u16
 	now := 0
 	events: [dynamic]Line_Event
 	// What the last instruction said comes next, and where it was
-	expectedInt := Interrupt.None
-	lastPc := p.dbg_PC_out^
+	expected_int := Interrupt.None
+	last_pc := p.dbg_PC_out^
 	for _ in 0 ..< MAX_INSTRUCTIONS {
 		pc := p.dbg_PC_out^
 		if p.dbg_sync^ != 1 {
@@ -231,33 +231,33 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 		s, flags := p.dbg_S_out^, p.dbg_P_out^
 
 		interrupted := p.dbg_interrupt^ == 1
-		if interrupted != (expectedInt != .None) {
+		if interrupted != (expected_int != .None) {
 			fail(
 				t,
 				"%s: `%s`: expected interrupt %v next, but %s",
-				asm_location(&prog, lastPc),
-				source_of(&prog, lastPc),
-				expectedInt,
+				asm_location(&prog, last_pc),
+				source_of(&prog, last_pc),
+				expected_int,
 				"one was taken" if interrupted else "none was taken",
 			)
 			return
 		}
 
-		lineExpect: ^Line_Expect
-		hasExpect := false
+		line_expect: ^Line_Expect
+		has_expect := false
 		if line, ok := prog.addr_to_line[pc]; ok && !interrupted {
-			lineExpect, hasExpect = prog.expects[line]
+			line_expect, has_expect = prog.expects[line]
 		}
-		takenInt := expectedInt
+		taken_int := expected_int
 		if !interrupted {
-			expectedInt = .None
-			lastPc = pc
+			expected_int = .None
+			last_pc = pc
 		}
-		if hasExpect {
-			for c in lineExpect.checks {
+		if has_expect {
+			for c in line_expect.checks {
 				#partial switch c.kind {
 				case .Int:
-					expectedInt = Interrupt(c.value)
+					expected_int = Interrupt(c.value)
 				case .Nmi_Pulse, .Irq_Low, .Irq_High, .Rdy_Low, .Rdy_High:
 					append(&events, Line_Event{now + c.value - 1, c.kind})
 				}
@@ -269,9 +269,9 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 		clear(&addresses)
 		for {
 			// The bus outputs now are what this cycle writes to memory
-			if p.mem_rW^ == 0 {
+			if p.mem_rw^ == 0 {
 				addr := p.mem_address^
-				append(&writes, Bus_Write{addr, p.mem_wData^, TestMap.readMap(testMap, addr)})
+				append(&writes, Bus_Write{addr, p.mem_wdata^, TestMap.read_map(test_map, addr)})
 			}
 			p.nmi_n^ = 1
 			for e in events {
@@ -289,9 +289,9 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 					p.rdy^ = 1
 				}
 			}
-			stalled := p.rdy^ == 0 && p.mem_rW^ == 1
+			stalled := p.rdy^ == 0 && p.mem_rw^ == 1
 			if !stalled do append(&addresses, p.mem_address^)
-			run_n_cycles(1, top, testMap, vcdOut, &counter, true)
+			run_n_cycles(1, top, test_map, vcd_out, &counter, true)
 			cycles += 1
 			now += 1
 			if stalled do stalls += 1
@@ -310,36 +310,36 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 			}
 		}
 
-		nextPc := p.dbg_PC_out^
+		next_pc := p.dbg_PC_out^
 		if interrupted {
-			check_interrupt(t, &prog, testMap, lastPc, takenInt, pc, s, flags, p.dbg_P_out^, nextPc, cycles - stalls, writes[:])
-			expectedInt = .None
+			check_interrupt(t, &prog, test_map, last_pc, taken_int, pc, s, flags, p.dbg_P_out^, next_pc, cycles - stalls, writes[:])
+			expected_int = .None
 			continue
 		}
 
-		cycleOverride := -1
-		if hasExpect {
-			for c in lineExpect.checks {
-				if c.kind == .Cycles do cycleOverride = c.value
+		cycle_override := -1
+		if has_expect {
+			for c in line_expect.checks {
+				if c.kind == .Cycles do cycle_override = c.value
 			}
 		}
 		// `cycles=` counts the stalled ones. The table doesn't know about them.
-		if cycleOverride < 0 do cycles -= stalls
-		check_cycles(t, &prog, testMap, pc, nextPc, x, y, cycles, cycleOverride)
-		check_rmw_writes(t, &prog, testMap, pc, writes[:])
-		check_dummy_read(t, &prog, testMap, pc, x, y, addresses[:])
-		if hasExpect {
-			lineExpect.hits += 1
-			run_checks(t, &prog, top, testMap, pc, lineExpect)
+		if cycle_override < 0 do cycles -= stalls
+		check_cycles(t, &prog, test_map, pc, next_pc, x, y, cycles, cycle_override)
+		check_rmw_writes(t, &prog, test_map, pc, writes[:])
+		check_dummy_read(t, &prog, test_map, pc, x, y, addresses[:])
+		if has_expect {
+			line_expect.hits += 1
+			run_checks(t, &prog, top, test_map, pc, line_expect)
 		}
 
-		if nextPc == pc {
-			trapLaps += 1
-			if trapLaps > TRAP_PADDING do break
+		if next_pc == pc {
+			trap_laps += 1
+			if trap_laps > TRAP_PADDING do break
 		}
 	}
 
-	if trapLaps == 0 {
+	if trap_laps == 0 {
 		fail(t, "%s: ran %d instructions without reaching a `jmp` to itself", prog.asm_path, MAX_INSTRUCTIONS)
 	}
 
@@ -351,10 +351,10 @@ run_asm_test :: proc(t: ^testing.T, name: string) {
 }
 
 @(private = "file")
-assemble :: proc(t: ^testing.T, asmPath, romPath, listPath, labelPath: string) -> bool {
+assemble :: proc(t: ^testing.T, asm_path, rom_path, list_path, label_path: string) -> bool {
 	sync.mutex_lock(&exec_mutex)
 	state, stdout, stderr, err := os.process_exec(
-		{command = {"xa", "-o", romPath, "-P", listPath, "-l", labelPath, asmPath}},
+		{command = {"xa", "-o", rom_path, "-P", list_path, "-l", label_path, asm_path}},
 		context.allocator,
 	)
 	sync.mutex_unlock(&exec_mutex)
@@ -364,17 +364,17 @@ assemble :: proc(t: ^testing.T, asmPath, romPath, listPath, labelPath: string) -
 		return false
 	}
 	if !state.success || state.exit_code != 0 {
-		fail(t, "xa failed on %s:\n%s%s", asmPath, string(stdout), string(stderr))
+		fail(t, "xa failed on %s:\n%s%s", asm_path, string(stdout), string(stderr))
 		return false
 	}
 	return true
 }
 
 @(private = "file")
-load_labels :: proc(t: ^testing.T, prog: ^Asm_Program, labelPath: string) -> bool {
-	data, err := os.read_entire_file(labelPath, context.allocator)
+load_labels :: proc(t: ^testing.T, prog: ^Asm_Program, label_path: string) -> bool {
+	data, err := os.read_entire_file(label_path, context.allocator)
 	if err != nil {
-		fail(t, "can't read %s: %v", labelPath, err)
+		fail(t, "can't read %s: %v", label_path, err)
 		return false
 	}
 	// Each line: `name, 0xADDR, ...`
@@ -391,41 +391,41 @@ load_labels :: proc(t: ^testing.T, prog: ^Asm_Program, labelPath: string) -> boo
 // Listing lines look like `   50 A:8000  69 00        adc #$00`. A line with
 // no address is the name of the file the following lines come from.
 @(private = "file")
-load_listing :: proc(t: ^testing.T, prog: ^Asm_Program, listPath: string) -> bool {
-	data, err := os.read_entire_file(listPath, context.allocator)
+load_listing :: proc(t: ^testing.T, prog: ^Asm_Program, list_path: string) -> bool {
+	data, err := os.read_entire_file(list_path, context.allocator)
 	if err != nil {
-		fail(t, "can't read %s: %v", listPath, err)
+		fail(t, "can't read %s: %v", list_path, err)
 		return false
 	}
 
-	mainFile := ""
-	inMain := false
+	main_file := ""
+	in_main := false
 	for raw in strings.split_lines(string(data)) {
 		line := strings.trim_space(raw)
 		if line == "" do continue
 
 		colon := strings.index(line, " A:")
 		if colon < 0 {
-			if mainFile == "" do mainFile = line
-			inMain = line == mainFile
+			if main_file == "" do main_file = line
+			in_main = line == main_file
 			continue
 		}
-		if !inMain do continue
+		if !in_main do continue
 
-		lineNo, okLine := strconv.parse_int(strings.trim_space(line[:colon]), 10)
+		line_no, ok_line := strconv.parse_int(strings.trim_space(line[:colon]), 10)
 		rest := line[colon + len(" A:"):]
-		if !okLine || len(rest) < 7 do continue
-		addr, okAddr := strconv.parse_u64_of_base(rest[:4], 16)
+		if !ok_line || len(rest) < 7 do continue
+		addr, ok_addr := strconv.parse_u64_of_base(rest[:4], 16)
 		// Bytes, if any, start two spaces after the address.
-		hasBytes := rest[4:6] == "  " && is_hex_digit(rest[6])
-		if !okAddr || !hasBytes do continue
+		has_bytes := rest[4:6] == "  " && is_hex_digit(rest[6])
+		if !ok_addr || !has_bytes do continue
 
 		if u16(addr) not_in prog.addr_to_line {
-			prog.addr_to_line[u16(addr)] = lineNo
+			prog.addr_to_line[u16(addr)] = line_no
 		}
 	}
-	if mainFile == "" {
-		fail(t, "%s: unexpected listing format", listPath)
+	if main_file == "" {
+		fail(t, "%s: unexpected listing format", list_path)
 		return false
 	}
 	return true
@@ -440,12 +440,12 @@ load_expectations :: proc(t: ^testing.T, prog: ^Asm_Program) -> bool {
 	}
 	prog.source_lines = strings.split_lines(string(data))
 
-	lineHasCode := make(map[int]bool)
-	for _, line in prog.addr_to_line do lineHasCode[line] = true
+	line_has_code := make(map[int]bool)
+	for _, line in prog.addr_to_line do line_has_code[line] = true
 
 	ok := true
 	for src, i in prog.source_lines {
-		lineNo := i + 1
+		line_no := i + 1
 		semi := strings.index_byte(src, ';')
 		if semi < 0 do continue
 		comment := strings.trim_space(src[semi + 1:])
@@ -453,26 +453,26 @@ load_expectations :: proc(t: ^testing.T, prog: ^Asm_Program) -> bool {
 		body := comment[len("expect"):]
 		if note := strings.index_byte(body, ';'); note >= 0 do body = body[:note]
 
-		if !lineHasCode[lineNo] {
-			fail(t, "%s:%d: `expect` must be on an instruction line", prog.asm_path, lineNo)
+		if !line_has_code[line_no] {
+			fail(t, "%s:%d: `expect` must be on an instruction line", prog.asm_path, line_no)
 			ok = false
 			continue
 		}
 
 		e := new(Line_Expect)
-		e.line = lineNo
+		e.line = line_no
 		for tok in strings.fields(body) {
 			tok := strings.trim(tok, ",")
 			if tok == "" do continue
 			c, parsed := parse_check(prog, tok)
 			if !parsed {
-				fail(t, "%s:%d: can't understand `%s`", prog.asm_path, lineNo, tok)
+				fail(t, "%s:%d: can't understand `%s`", prog.asm_path, line_no, tok)
 				ok = false
 				continue
 			}
 			append(&e.checks, c)
 		}
-		prog.expects[lineNo] = e
+		prog.expects[line_no] = e
 	}
 	return ok
 }
@@ -606,7 +606,7 @@ run_checks :: proc(
 	t: ^testing.T,
 	prog: ^Asm_Program,
 	top: VtopLevel,
-	testMap: TestMap.TestMap,
+	test_map: TestMap.Test_Map,
 	pc: u16,
 	e: ^Line_Expect,
 ) {
@@ -640,7 +640,7 @@ run_checks :: proc(
 			name = "PC"
 			expected, actual = fmt.tprintf("$%04x", c.value), fmt.tprintf("$%04x", got)
 		case .Mem:
-			got := TestMap.readMap(testMap, c.addr)
+			got := TestMap.read_map(test_map, c.addr)
 			if int(got) == c.value do continue
 			name = fmt.tprintf("[$%04x]", c.addr)
 			expected, actual = fmt.tprintf("$%02x", c.value), fmt.tprintf("$%02x", got)
@@ -662,18 +662,18 @@ run_checks :: proc(
 // Where an indexed instruction's operand points before and after adding the
 // index. Not ok for the other modes, zero page ones included.
 @(private = "file")
-indexed_address :: proc(testMap: TestMap.TestMap, pc: u16, x, y: u8) -> (base, indexed: u16, ok: bool) {
-	operand := u16(TestMap.readMap(testMap, pc + 1))
-	absolute := operand | u16(TestMap.readMap(testMap, pc + 2)) << 8
-	switch cycle_table[TestMap.readMap(testMap, pc)].mode {
+indexed_address :: proc(test_map: TestMap.Test_Map, pc: u16, x, y: u8) -> (base, indexed: u16, ok: bool) {
+	operand := u16(TestMap.read_map(test_map, pc + 1))
+	absolute := operand | u16(TestMap.read_map(test_map, pc + 2)) << 8
+	switch cycle_table[TestMap.read_map(test_map, pc)].mode {
 	case "abx":
 		return absolute, absolute + u16(x), true
 	case "aby":
 		return absolute, absolute + u16(y), true
 	case "izy":
 		pointer :=
-			u16(TestMap.readMap(testMap, operand)) |
-			u16(TestMap.readMap(testMap, (operand + 1) & 0xff)) << 8
+			u16(TestMap.read_map(test_map, operand)) |
+			u16(TestMap.read_map(test_map, (operand + 1) & 0xff)) << 8
 		return pointer, pointer + u16(y), true
 	}
 	return
@@ -688,12 +688,12 @@ crosses_page :: proc(a, b: u16) -> bool {
 check_cycles :: proc(
 	t: ^testing.T,
 	prog: ^Asm_Program,
-	testMap: TestMap.TestMap,
-	pc, nextPc: u16,
+	test_map: TestMap.Test_Map,
+	pc, next_pc: u16,
 	x, y: u8,
 	actual, override: int,
 ) {
-	opcode := TestMap.readMap(testMap, pc)
+	opcode := TestMap.read_map(test_map, pc)
 	info := cycle_table[opcode]
 	expected := info.cycles
 	why := ""
@@ -706,15 +706,15 @@ check_cycles :: proc(
 		return
 	} else if info.variable {
 		if info.mode == "rel" {
-			if nextPc != pc + 2 {
+			if next_pc != pc + 2 {
 				expected += 1
 				why = " (branch taken)"
-				if crosses_page(pc + 2, nextPc) {
+				if crosses_page(pc + 2, next_pc) {
 					expected += 1
 					why = " (branch taken, page crossed)"
 				}
 			}
-		} else if base, indexed, ok := indexed_address(testMap, pc, x, y);
+		} else if base, indexed, ok := indexed_address(test_map, pc, x, y);
 		   ok && crosses_page(base, indexed) {
 			expected += 1
 			why = " (page crossed)"
@@ -740,13 +740,13 @@ check_cycles :: proc(
 check_dummy_read :: proc(
 	t: ^testing.T,
 	prog: ^Asm_Program,
-	testMap: TestMap.TestMap,
+	test_map: TestMap.Test_Map,
 	pc: u16,
 	x, y: u8,
 	addresses: []u16,
 ) {
-	info := cycle_table[TestMap.readMap(testMap, pc)]
-	base, indexed, ok := indexed_address(testMap, pc, x, y)
+	info := cycle_table[TestMap.read_map(test_map, pc)]
+	base, indexed, ok := indexed_address(test_map, pc, x, y)
 	if !ok do return
 	// Reads are the ones whose cycle count depends on crossing a page
 	if info.variable && !crosses_page(base, indexed) do return
@@ -772,30 +772,30 @@ check_dummy_read :: proc(
 }
 
 // An interrupt pushes PC and P, sets I and jumps through its vector.
-// `lastPc` is the instruction it came after, for the failure messages.
+// `last_pc` is the instruction it came after, for the failure messages.
 @(private = "file")
 check_interrupt :: proc(
 	t: ^testing.T,
 	prog: ^Asm_Program,
-	testMap: TestMap.TestMap,
-	lastPc: u16,
+	test_map: TestMap.Test_Map,
+	last_pc: u16,
 	kind: Interrupt,
 	pc: u16,
-	s, flags, flagsAfter: u8,
-	nextPc: u16,
+	s, flags, flags_after: u8,
+	next_pc: u16,
 	cycles: int,
 	writes: []Bus_Write,
 ) {
-	location := asm_location(prog, lastPc)
+	location := asm_location(prog, last_pc)
 	if cycles != 7 do fail(t, "%s: the %v after it took %d cycles, expected 7", location, kind, cycles)
 
 	vector: u16 = 0xfffa if kind == .NMI else 0xfffe
-	target := u16(TestMap.readMap(testMap, vector)) | u16(TestMap.readMap(testMap, vector + 1)) << 8
-	if nextPc != target {
-		fail(t, "%s: the %v after it went to $%04x, expected $%04x", location, kind, nextPc, target)
+	target := u16(TestMap.read_map(test_map, vector)) | u16(TestMap.read_map(test_map, vector + 1)) << 8
+	if next_pc != target {
+		fail(t, "%s: the %v after it went to $%04x, expected $%04x", location, kind, next_pc, target)
 	}
-	if flagsAfter != flags | 0x04 {
-		fail(t, "%s: the %v after it left P = %s", location, kind, format_flags(flagsAfter))
+	if flags_after != flags | 0x04 {
+		fail(t, "%s: the %v after it left P = %s", location, kind, format_flags(flags_after))
 	}
 
 	pushed := [3]u8{u8(pc >> 8), u8(pc), flags & 0xef}
@@ -826,11 +826,11 @@ check_interrupt :: proc(
 check_rmw_writes :: proc(
 	t: ^testing.T,
 	prog: ^Asm_Program,
-	testMap: TestMap.TestMap,
+	test_map: TestMap.Test_Map,
 	pc: u16,
 	writes: []Bus_Write,
 ) {
-	info := cycle_table[TestMap.readMap(testMap, pc)]
+	info := cycle_table[TestMap.read_map(test_map, pc)]
 	if info.mode == "imp" do return // the accumulator forms
 	switch info.mnemonic {
 	case "ASL", "ROL", "LSR", "ROR", "INC", "DEC", "SLO", "RLA", "SRE", "RRA", "DCP", "ISC":

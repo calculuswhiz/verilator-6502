@@ -3,28 +3,28 @@ package TestMap
 import "core:fmt"
 import "core:testing"
 
-TestMap :: struct {
-	data:       ^[0x1_0000]u8,
-	romAddress: u16,
+Test_Map :: struct {
+	data:        ^[0x1_0000]u8,
+	rom_address: u16,
 }
 
-initMap :: proc(initialMemory: ^[0x1_0000]u8, romStartAddress: u16) -> TestMap {
-	return TestMap{initialMemory, romStartAddress}
+init_map :: proc(initial_memory: ^[0x1_0000]u8, rom_start_address: u16) -> Test_Map {
+	return Test_Map{initial_memory, rom_start_address}
 }
 
-readMap :: proc(testMap: TestMap, address: u16) -> u8 {
-	return testMap.data[address]
+read_map :: proc(test_map: Test_Map, address: u16) -> u8 {
+	return test_map.data[address]
 }
 
-writeToMap :: proc(testMap: TestMap, address: u16, data: u8) {
-	if address < testMap.romAddress {
-		testMap.data[address] = data
+write_to_map :: proc(test_map: Test_Map, address: u16, data: u8) {
+	if address < test_map.rom_address {
+		test_map.data[address] = data
 	}
 }
 
-TestMap_dumpRange :: proc(testMap: TestMap, from: u16, toInclusive: u16) {
-	for i in from ..= toInclusive {
-		fmt.printf("%0x:%0x\n", i, readMap(testMap, i))
+dump_range :: proc(test_map: Test_Map, from: u16, to_inclusive: u16) {
+	for i in from ..= to_inclusive {
+		fmt.printf("%0x:%0x\n", i, read_map(test_map, i))
 	}
 }
 
@@ -33,8 +33,8 @@ test_init_read :: proc(t: ^testing.T) {
 	arr: [0x1_0000]u8
 	arr[0x10] = 0x10
 
-	testMap := initMap(&arr, 0x8000)
-	val := readMap(testMap, 0x10)
+	test_map := init_map(&arr, 0x8000)
+	val := read_map(test_map, 0x10)
 	testing.expect_value(t, val, 0x10)
 }
 
@@ -42,9 +42,9 @@ test_init_read :: proc(t: ^testing.T) {
 test_ram_write :: proc(t: ^testing.T) {
 	arr: [0x1_0000]u8
 
-	testMap := initMap(&arr, 0x8000)
-	writeToMap(testMap, 0x10, 0x10)
-	val := readMap(testMap, 0x10)
+	test_map := init_map(&arr, 0x8000)
+	write_to_map(test_map, 0x10, 0x10)
+	val := read_map(test_map, 0x10)
 	testing.expect_value(t, val, 0x10)
 }
 
@@ -52,8 +52,8 @@ test_ram_write :: proc(t: ^testing.T) {
 test_rom_write :: proc(t: ^testing.T) {
 	arr: [0x1_0000]u8
 
-	testMap := initMap(&arr, 0x8000)
-	writeToMap(testMap, 0x8000, 0x10)
-	val := readMap(testMap, 0)
+	test_map := init_map(&arr, 0x8000)
+	write_to_map(test_map, 0x8000, 0x10)
+	val := read_map(test_map, 0)
 	testing.expect_value(t, val, 0)
 }

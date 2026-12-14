@@ -1,13 +1,13 @@
 package VerilatedContext
 
-foreign import MyVerilatedContext {"../../../../obj_dir/libverilated.a", "../../../../obj_dir/VerilatedContext.binding.a"}
+foreign import VerilatedContext_lib {"../../../../obj_dir/libverilated.a", "../../../../obj_dir/VerilatedContext.binding.a"}
 
-VerilatedContextPtr :: distinct rawptr
+VerilatedContext_Ptr :: distinct rawptr
 
 @(default_calling_convention = "c")
-foreign MyVerilatedContext {
+foreign VerilatedContext_lib {
 	@(link_name = "VerilatedContext_create")
-	create :: proc() -> VerilatedContextPtr ---
+	create :: proc() -> VerilatedContext_Ptr ---
 	@(link_name = "VerilatedContext_destroy")
-	destroy :: proc(instance: VerilatedContextPtr) ---
+	destroy :: proc(instance: VerilatedContext_Ptr) ---
 }

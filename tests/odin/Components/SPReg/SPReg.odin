@@ -14,8 +14,8 @@ cycle_clock :: proc(reg: VSPReg) {
 
 @(test)
 test_SPReg :: proc(t: ^testing.T) {
-	verilatorContext := VerilatedContext.create()
-	defer VerilatedContext.destroy(verilatorContext)
+	verilator_context := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilator_context)
 
 	reg: VSPReg = create()
 	defer destroy(reg)

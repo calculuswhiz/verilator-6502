@@ -6,7 +6,7 @@ package topLevel
 import "core:testing"
 
 @(test)
-asm_loadStore :: proc(t: ^testing.T) {run_asm_test(t, "loadStore")}
+asm_load_store :: proc(t: ^testing.T) {run_asm_test(t, "load_store")}
 
 @(test)
 asm_stack :: proc(t: ^testing.T) {run_asm_test(t, "stack")}

@@ -23,6 +23,6 @@ foreign VSPReg_lib {
 	create :: proc() -> VSPReg ---
 	destroy :: proc(instance: VSPReg) ---
 	eval :: proc(instance: VSPReg) ---
-	trace :: proc(instance: VSPReg, vcd: VerilatedVcdC.ptr, levels: i32) ---
+	trace :: proc(instance: VSPReg, vcd: VerilatedVcdC.Ptr, levels: i32) ---
 	ports :: proc(instance: VSPReg) -> VSPReg_Ports ---
 }

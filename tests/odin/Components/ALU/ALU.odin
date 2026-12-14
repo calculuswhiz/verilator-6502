@@ -5,7 +5,7 @@ package ALU
 import "../../LibVerilator/VerilatedContext"
 import "core:testing"
 
-AluOp :: enum {
+Alu_Op :: enum {
 	alu_adc = 0x0,
 	alu_eor = 0x1,
 	alu_ora = 0x2,
@@ -34,16 +34,16 @@ flags :: proc(p: VALU_Ports) -> Alu_Flags {
 
 @(test)
 test_adc :: proc(t: ^testing.T) {
-	verilatorContext := VerilatedContext.create()
-	defer VerilatedContext.destroy(verilatorContext)
+	verilator_context := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilator_context)
 
 	alu_inst := create()
 	defer destroy(alu_inst)
 	p := ports(alu_inst)
 
-	p.operation^ = u8(AluOp.alu_adc)
+	p.operation^ = u8(Alu_Op.alu_adc)
 
-	p.a^, p.b^, p.carryIn^, p.b_invert^ = 0x1f, 0x01, 0, 0
+	p.a^, p.b^, p.carry_in^, p.b_invert^ = 0x1f, 0x01, 0, 0
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0x20)
 	testing.expect_value(t, flags(p).N, 0)
@@ -75,7 +75,7 @@ test_adc :: proc(t: ^testing.T) {
 	testing.expect_value(t, flags(p).C, 1)
 	testing.expect_value(t, flags(p).V, 1)
 
-	p.a^, p.b^, p.carryIn^ = 0x00, 0x00, 1
+	p.a^, p.b^, p.carry_in^ = 0x00, 0x00, 1
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0x01)
 	testing.expect_value(t, flags(p).N, 0)
@@ -87,16 +87,16 @@ test_adc :: proc(t: ^testing.T) {
 // NOTE: sbc consolidated with adc
 @(test)
 test_sbc :: proc(t: ^testing.T) {
-	verilatorContext := VerilatedContext.create()
-	defer VerilatedContext.destroy(verilatorContext)
+	verilator_context := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilator_context)
 
 	alu_inst := create()
 	defer destroy(alu_inst)
 	p := ports(alu_inst)
 
-	p.operation^ = u8(AluOp.alu_adc)
+	p.operation^ = u8(Alu_Op.alu_adc)
 
-	p.a^, p.b^, p.carryIn^, p.b_invert^ = 0x00, 0x01, 1, 1
+	p.a^, p.b^, p.carry_in^, p.b_invert^ = 0x00, 0x01, 1, 1
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0xff)
 	testing.expect_value(t, flags(p).N, 1)
@@ -120,7 +120,7 @@ test_sbc :: proc(t: ^testing.T) {
 	testing.expect_value(t, flags(p).C, 0)
 	testing.expect_value(t, flags(p).V, 1)
 
-	p.a^, p.b^, p.carryIn^ = 0xc0, 0x40, 0
+	p.a^, p.b^, p.carry_in^ = 0xc0, 0x40, 0
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0x7f)
 	testing.expect_value(t, flags(p).N, 0)
@@ -131,16 +131,16 @@ test_sbc :: proc(t: ^testing.T) {
 
 @(test)
 test_eor :: proc(t: ^testing.T) {
-	verilatorContext := VerilatedContext.create()
-	defer VerilatedContext.destroy(verilatorContext)
+	verilator_context := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilator_context)
 
 	alu_inst := create()
 	defer destroy(alu_inst)
 	p := ports(alu_inst)
 
-	p.operation^ = u8(AluOp.alu_eor)
+	p.operation^ = u8(Alu_Op.alu_eor)
 
-	p.a^, p.b^, p.carryIn^, p.b_invert^ = 0xaa, 0xaa, 0, 0
+	p.a^, p.b^, p.carry_in^, p.b_invert^ = 0xaa, 0xaa, 0, 0
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0x00)
 	testing.expect_value(t, flags(p).N, 0)
@@ -155,16 +155,16 @@ test_eor :: proc(t: ^testing.T) {
 
 @(test)
 test_ora :: proc(t: ^testing.T) {
-	verilatorContext := VerilatedContext.create()
-	defer VerilatedContext.destroy(verilatorContext)
+	verilator_context := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilator_context)
 
 	alu_inst := create()
 	defer destroy(alu_inst)
 	p := ports(alu_inst)
 
-	p.operation^ = u8(AluOp.alu_ora)
+	p.operation^ = u8(Alu_Op.alu_ora)
 
-	p.a^, p.b^, p.carryIn^, p.b_invert^ = 0xaa, 0x55, 0, 0
+	p.a^, p.b^, p.carry_in^, p.b_invert^ = 0xaa, 0x55, 0, 0
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0xff)
 	testing.expect_value(t, flags(p).N, 1)
@@ -179,16 +179,16 @@ test_ora :: proc(t: ^testing.T) {
 
 @(test)
 test_and :: proc(t: ^testing.T) {
-	verilatorContext := VerilatedContext.create()
-	defer VerilatedContext.destroy(verilatorContext)
+	verilator_context := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilator_context)
 
 	alu_inst := create()
 	defer destroy(alu_inst)
 	p := ports(alu_inst)
 
-	p.operation^ = u8(AluOp.alu_and)
+	p.operation^ = u8(Alu_Op.alu_and)
 
-	p.a^, p.b^, p.carryIn^, p.b_invert^ = 0xaa, 0x55, 0, 0
+	p.a^, p.b^, p.carry_in^, p.b_invert^ = 0xaa, 0x55, 0, 0
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0x00)
 	testing.expect_value(t, flags(p).N, 0)
@@ -203,16 +203,16 @@ test_and :: proc(t: ^testing.T) {
 
 @(test)
 test_ror :: proc(t: ^testing.T) {
-	verilatorContext := VerilatedContext.create()
-	defer VerilatedContext.destroy(verilatorContext)
+	verilator_context := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilator_context)
 
 	alu_inst := create()
 	defer destroy(alu_inst)
 	p := ports(alu_inst)
 
-	p.operation^ = u8(AluOp.alu_ror)
+	p.operation^ = u8(Alu_Op.alu_ror)
 
-	p.a^, p.b^, p.carryIn^, p.b_invert^ = 0x00, 0x01, 0, 0
+	p.a^, p.b^, p.carry_in^, p.b_invert^ = 0x00, 0x01, 0, 0
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0x00)
 	testing.expect_value(t, flags(p).N, 0)
@@ -233,7 +233,7 @@ test_ror :: proc(t: ^testing.T) {
 	testing.expect_value(t, flags(p).Z, 0)
 	testing.expect_value(t, flags(p).C, 1)
 
-	p.a^, p.b^, p.carryIn^ = 0x00, 0x00, 1
+	p.a^, p.b^, p.carry_in^ = 0x00, 0x00, 1
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0x80)
 	testing.expect_value(t, flags(p).N, 1)
@@ -243,16 +243,16 @@ test_ror :: proc(t: ^testing.T) {
 
 @(test)
 test_rol :: proc(t: ^testing.T) {
-	verilatorContext := VerilatedContext.create()
-	defer VerilatedContext.destroy(verilatorContext)
+	verilator_context := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilator_context)
 
 	alu_inst := create()
 	defer destroy(alu_inst)
 	p := ports(alu_inst)
 
-	p.operation^ = u8(AluOp.alu_adc)
+	p.operation^ = u8(Alu_Op.alu_adc)
 
-	p.a^, p.b^, p.carryIn^, p.b_invert^ = 0x80, 0x80, 0, 0
+	p.a^, p.b^, p.carry_in^, p.b_invert^ = 0x80, 0x80, 0, 0
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0x00)
 	testing.expect_value(t, flags(p).N, 0)
@@ -273,7 +273,7 @@ test_rol :: proc(t: ^testing.T) {
 	testing.expect_value(t, flags(p).Z, 0)
 	testing.expect_value(t, flags(p).C, 1)
 
-	p.a^, p.b^, p.carryIn^ = 0x00, 0x00, 1
+	p.a^, p.b^, p.carry_in^ = 0x00, 0x00, 1
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0x01)
 	testing.expect_value(t, flags(p).N, 0)
@@ -284,16 +284,16 @@ test_rol :: proc(t: ^testing.T) {
 
 @(test)
 test_lsr :: proc(t: ^testing.T) {
-	verilatorContext := VerilatedContext.create()
-	defer VerilatedContext.destroy(verilatorContext)
+	verilator_context := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilator_context)
 
 	alu_inst := create()
 	defer destroy(alu_inst)
 	p := ports(alu_inst)
 
-	p.operation^ = u8(AluOp.alu_ror)
+	p.operation^ = u8(Alu_Op.alu_ror)
 
-	p.a^, p.b^, p.carryIn^, p.b_invert^ = 0x00, 0x01, 0, 0
+	p.a^, p.b^, p.carry_in^, p.b_invert^ = 0x00, 0x01, 0, 0
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0x00)
 	testing.expect_value(t, flags(p).N, 0)
@@ -310,16 +310,16 @@ test_lsr :: proc(t: ^testing.T) {
 
 @(test)
 test_alr :: proc(t: ^testing.T) {
-	verilatorContext := VerilatedContext.create()
-	defer VerilatedContext.destroy(verilatorContext)
+	verilator_context := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilator_context)
 
 	alu_inst := create()
 	defer destroy(alu_inst)
 	p := ports(alu_inst)
 
-	p.operation^ = u8(AluOp.alu_alr)
+	p.operation^ = u8(Alu_Op.alu_alr)
 
-	p.a^, p.b^, p.carryIn^, p.b_invert^ = 0x00, 0x00, 0, 0
+	p.a^, p.b^, p.carry_in^, p.b_invert^ = 0x00, 0x00, 0, 0
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0)
 	testing.expect_value(t, flags(p).N, 0)
@@ -344,17 +344,17 @@ test_alr :: proc(t: ^testing.T) {
 // (a AND b) ROR, C from bit 6 and V from bit 6 XOR bit 5 of the result
 @(test)
 test_arr :: proc(t: ^testing.T) {
-	verilatorContext := VerilatedContext.create()
-	defer VerilatedContext.destroy(verilatorContext)
+	verilator_context := VerilatedContext.create()
+	defer VerilatedContext.destroy(verilator_context)
 
 	alu_inst := create()
 	defer destroy(alu_inst)
 	p := ports(alu_inst)
 
-	p.operation^ = u8(AluOp.alu_arr)
+	p.operation^ = u8(Alu_Op.alu_arr)
 
 	// Bits 6 and 5 both set: C, no V
-	p.a^, p.b^, p.carryIn^, p.b_invert^ = 0xff, 0xc0, 0, 0
+	p.a^, p.b^, p.carry_in^, p.b_invert^ = 0xff, 0xc0, 0, 0
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0x60)
 	testing.expect_value(t, flags(p).N, 0)
@@ -363,7 +363,7 @@ test_arr :: proc(t: ^testing.T) {
 	testing.expect_value(t, flags(p).V, 0)
 
 	// Only bit 6: C and V. Carry in becomes bit 7
-	p.a^, p.b^, p.carryIn^ = 0xff, 0x80, 1
+	p.a^, p.b^, p.carry_in^ = 0xff, 0x80, 1
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0xc0)
 	testing.expect_value(t, flags(p).N, 1)
@@ -372,7 +372,7 @@ test_arr :: proc(t: ^testing.T) {
 	testing.expect_value(t, flags(p).V, 1)
 
 	// Only bit 5: V, no C
-	p.a^, p.b^, p.carryIn^ = 0xff, 0x40, 0
+	p.a^, p.b^, p.carry_in^ = 0xff, 0x40, 0
 	eval(alu_inst)
 	testing.expect_value(t, p.f^, 0x20)
 	testing.expect_value(t, flags(p).C, 0)

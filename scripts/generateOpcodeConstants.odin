@@ -172,9 +172,9 @@ generate_toml :: proc(parsed: [dynamic]Opcode, script_dir: string) {
 				"/Library/Application Support/org.surfer-project.surfer/mappings/6502-state.toml",
 			},
 		)
-		writeResult := os.write_entire_file(join, sb.buf[:])
-		if writeResult != nil {
-			fmt.eprintln("Cannot write surfer file. Do you have surfer installed?", writeResult)
+		write_result := os.write_entire_file(join, sb.buf[:])
+		if write_result != nil {
+			fmt.eprintln("Cannot write surfer file. Do you have surfer installed?", write_result)
 		}
 		fmt.println(
 			"Wrote to '~/Library/Application Support/org.surfer-project.surfer/mappings/6502-state.toml'",

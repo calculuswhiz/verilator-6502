@@ -3,7 +3,7 @@ module control
 	import control_pkg::*;
 	import cpu_state_pkg::*;
 (
-	input forceReset_n,
+	input force_reset_n,
 
 	input clk,
 
@@ -13,12 +13,12 @@ module control
 
 	input p_flags_t P_in,
 	input [7:0] IR_in,
-	input alu_flags_t alu_flags_in,
+	input alu_flags_t ALU_flags_in,
 	input ALUA_sign,
 	input [7:0] mem_data,
 
-	output logic [7:0] ctl_irvect,
-	output p_flags_t ctl_pvect,
+	output logic [7:0] ctl_IRvect,
+	output p_flags_t ctl_Pvect,
 
 	/* verilator lint_off UNOPTFLAT */
 	output ctl_t ctl,

@@ -4,7 +4,7 @@ module topLevel
 	import cpu_state_pkg::*;
 (
 	input clk,
-	input forceReset_n,
+	input force_reset_n,
 
 	// Interrupts, active low as on the 6502's pins: tie them to 1 if unused.
 	// Sampled on the rising edge of clk, which ends a cycle.
@@ -12,13 +12,13 @@ module topLevel
 	input irq_n,
 	// While low, the CPU repeats a read cycle instead of finishing it. Writes
 	// finish anyway, as on the NMOS 6502. Tie it to 1 if unused. Sampled with
-	// the interrupts, so the CPU is stalled when ~rdy & mem_rW.
+	// the interrupts, so the CPU is stalled when ~rdy & mem_rw.
 	input rdy,
 
-	input [7:0] mem_rData,
-	output mem_rW,
+	input [7:0] mem_rdata,
+	output mem_rw,
 	/* verilator lint_off UNOPTFLAT */
-	output [7:0] mem_wData,
+	output [7:0] mem_wdata,
 	/* verilator lint_on UNOPTFLAT */
 	// The 16-bit ports are plain vectors, not word_t, so the VCD shows their
 	// whole value: --trace-structs would split a word_t into h and l.
@@ -50,7 +50,7 @@ module topLevel
 
 	// The control block reads these flags while also choosing the ALU's inputs
 	/* verilator lint_off UNOPTFLAT */
-	alu_flags_t alu_flags;
+	alu_flags_t ALU_flags;
 	/* verilator lint_on UNOPTFLAT */
 
 	/* verilator lint_off UNOPTFLAT */
@@ -71,12 +71,12 @@ module topLevel
 	wire word_t T_out;
 	wire word_t Tmbuf_out;
 	wire word_t Tdbuf_out;
-	wire p_flags_t ctl_pvect;
+	wire p_flags_t ctl_Pvect;
 	p_flags_t P_out;
 	// P as it gets pushed
 	p_flags_t P_pushed;
 	wire [7:0] Pbuf_out;
-	wire [7:0] ctl_irvect;
+	wire [7:0] ctl_IRvect;
 	logic [7:0] IR_out;
 	wire [7:0] IRbuf_out;
 	wire word_t IRQbuf_out;
@@ -109,19 +109,19 @@ module topLevel
 
 	// #endregion Internal Signals
 
-	assign mem_wData = data_bus;
+	assign mem_wdata = data_bus;
 	assign mem_address = memory_bus;
-	assign mem_rW = signals.mem_rW;
+	assign mem_rw = signals.mem_rw;
 
 	// See the datapath diagram for more info
 
-	assign membuf_out = (signals.mem_rW & signals.memd_en) ? mem_rData : 8'h00;
+	assign membuf_out = (signals.mem_rw & signals.memd_en) ? mem_rdata : 8'h00;
 
 	// #region X
 
 	always_ff @(posedge clk) begin
 		if (signals.X_ld)
-			X_out <= signals.Xmux_sel == xSel_ALU_out ? ALU_out : data_bus;
+			X_out <= signals.Xmux_sel == x_sel_ALU_out ? ALU_out : data_bus;
 	end
 
 	assign Xbuf_out = signals.X_en ? X_out : 8'h00;
@@ -141,14 +141,14 @@ module topLevel
 
 	// #region S
 
-	assign Smux_out = signals.Smux_sel == sSel_data_bus ? data_bus : memory_bus.l;
+	assign Smux_out = signals.Smux_sel == s_sel_data_bus ? data_bus : memory_bus.l;
 
 	SPReg S_reg(
 		.clk(clk),
 		.load(signals.S_ld),
 		.inc(signals.S_inc),
 		// Boot takes 3 off S once, however long reset is held
-		.dec(signals.S_dec & forceReset_n),
+		.dec(signals.S_dec & force_reset_n),
 		.in(Smux_out),
 		.out(S_out)
 	);
@@ -164,42 +164,42 @@ module topLevel
 
 	always_comb begin
 		unique case (signals.ALU_Amux_sel)
-			aluSel_a_A: 
+			alu_sel_a_A: 
 				ALU_Amux_out = A_out;
-			aluSel_a_X: 
+			alu_sel_a_X: 
 				ALU_Amux_out = X_out;
-			aluSel_a_Y: 
+			alu_sel_a_Y: 
 				ALU_Amux_out = Y_out;
-			aluSel_a_DL: 
+			alu_sel_a_DL: 
 				ALU_Amux_out = D_out.l;
-			aluSel_a_data_bus: 
+			alu_sel_a_data_bus: 
 				ALU_Amux_out = data_bus;
-			aluSel_a_AX: 
+			alu_sel_a_AX: 
 				ALU_Amux_out = A_out & X_out;
-			aluSel_a_1: 
+			alu_sel_a_1: 
 				ALU_Amux_out = 8'h1;
-			aluSel_a_TL: 
+			alu_sel_a_TL: 
 				ALU_Amux_out = T_out.l;
 		endcase
 	end
 
 	always_comb begin
 		unique case (signals.ALU_Bmux_sel)
-			aluSel_b_A: 
+			alu_sel_b_A: 
 				ALU_Bmux_out = A_out;
-			aluSel_b_X: 
+			alu_sel_b_X: 
 				ALU_Bmux_out = X_out;
-			aluSel_b_Y: 
+			alu_sel_b_Y: 
 				ALU_Bmux_out = Y_out;
-			aluSel_b_DL: 
+			alu_sel_b_DL: 
 				ALU_Bmux_out = D_out.l;
-			aluSel_b_data_bus: 
+			alu_sel_b_data_bus: 
 				ALU_Bmux_out = data_bus;
-			aluSel_b_PCL: 
+			alu_sel_b_PCL: 
 				ALU_Bmux_out = PC_out.l;
-			aluSel_b_1: 
+			alu_sel_b_1: 
 				ALU_Bmux_out = 8'h1;
-			aluSel_b_TL: 
+			alu_sel_b_TL: 
 				ALU_Bmux_out = T_out.l;
 		endcase
 	end
@@ -208,9 +208,9 @@ module topLevel
 		.a(ALU_Amux_out),
 		.b(ALU_Bmux_out),
 		.b_invert(signals.b_invert),
-		.carryIn(signals.C_ctl),
-		.operation(signals.aluop),
-		.flags(alu_flags),
+		.carry_in(signals.C_ctl),
+		.operation(signals.ALU_op),
+		.flags(ALU_flags),
 		.f(ALU_out[7:0])
 	);
 
@@ -221,7 +221,7 @@ module topLevel
 
 	// #region A
 
-	assign Amux_out = signals.Amux_sel == aSel_data_bus ? data_bus : ALU_out;
+	assign Amux_out = signals.Amux_sel == a_sel_data_bus ? data_bus : ALU_out;
 
 	always_ff @(posedge clk) begin
 		if (signals.A_ld)
@@ -236,24 +236,24 @@ module topLevel
 
 	always_comb begin
 		unique case (signals.PCLmux_sel)
-			pclSel_data_bus: PCLmux_out = data_bus;
-			pclSel_memory_bus_l: PCLmux_out = memory_bus.l;
-			pclSel_DL_out: PCLmux_out = D_out.l;
-			pclSel_TL_out: PCLmux_out = T_out.l;
+			pcl_sel_data_bus: PCLmux_out = data_bus;
+			pcl_sel_memory_bus_l: PCLmux_out = memory_bus.l;
+			pcl_sel_DL_out: PCLmux_out = D_out.l;
+			pcl_sel_TL_out: PCLmux_out = T_out.l;
 		endcase
 	end
 
-	assign PCHmux_out = signals.PCHmux_sel == pchSel_data_bus ? data_bus : memory_bus.h;
+	assign PCHmux_out = signals.PCHmux_sel == pch_sel_data_bus ? data_bus : memory_bus.h;
 
 	PC PC_reg(
 		.clk(clk),
-		.load_pc_h(signals.PCH_ld),
-		.load_pc_l(signals.PCL_ld),
-		.L_inc(signals.PCL_inc),
-		.H_inc(signals.PCH_inc),
-		.H_dec(signals.PCH_dec),
+		.load_PC_h(signals.PCH_ld),
+		.load_PC_l(signals.PCL_ld),
+		.l_inc(signals.PCL_inc),
+		.h_inc(signals.PCH_inc),
+		.h_dec(signals.PCH_dec),
 		.PC_in({PCHmux_out, PCLmux_out}),
-		.reset_n(signals.PC_reset_n & forceReset_n),
+		.reset_n(signals.PC_reset_n & force_reset_n),
 		.PC_out(PC_out)
 	);
 
@@ -269,24 +269,24 @@ module topLevel
 
 	always_comb begin
 		case (signals.DLmux_sel)
-			dlSel_data_bus: DLmux_out = data_bus;
-			dlSel_memory_bus_l: DLmux_out = memory_bus.l;
-			dlSel_ALU_out: DLmux_out = ALU_out;
+			dl_sel_data_bus: DLmux_out = data_bus;
+			dl_sel_memory_bus_l: DLmux_out = memory_bus.l;
+			dl_sel_ALU_out: DLmux_out = ALU_out;
 			default: DLmux_out = 0;
 		endcase
 	end
 
-	assign DHmux_out = signals.DHmux_sel == dhSel_data_bus ? data_bus : 0;
+	assign DHmux_out = signals.DHmux_sel == dh_sel_data_bus ? data_bus : 0;
 
 	CountReg D_reg(
 		.clk(clk),
 		.load_h(signals.DH_ld),
 		.load_l(signals.DL_ld),
-		.L_inc(signals.DL_inc),
-		.H_inc(signals.DH_inc),
-		.H_dec(signals.DH_dec),
+		.l_inc(signals.DL_inc),
+		.h_inc(signals.DH_inc),
+		.h_dec(signals.DH_dec),
 		.reg_in({DHmux_out, DLmux_out}),
-		.H_rst_n(signals.DH_rst_n),
+		.h_rst_n(signals.DH_rst_n),
 		.reg_out(D_out)
 	);
 
@@ -302,9 +302,9 @@ module topLevel
 
 	always_comb begin
 		case (signals.TLmux_sel)
-			tlSel_data_bus : TLmux_out = data_bus;
-			tlSel_memory_bus_l : TLmux_out = memory_bus.l;
-			tlSel_ALU_out : TLmux_out = ALU_out;
+			tl_sel_data_bus : TLmux_out = data_bus;
+			tl_sel_memory_bus_l : TLmux_out = memory_bus.l;
+			tl_sel_ALU_out : TLmux_out = ALU_out;
 			default: TLmux_out = 0;
 		endcase
 	end
@@ -313,12 +313,12 @@ module topLevel
 		.clk(clk),
 		.load_h(signals.TH_ld),
 		.load_l(signals.TL_ld),
-		.L_inc(1'b0),
-		.H_inc(signals.TH_inc),
-		.H_dec(1'b0),
+		.l_inc(1'b0),
+		.h_inc(signals.TH_inc),
+		.h_dec(1'b0),
 		// Data bus is relevant for indirect modes
 		.reg_in({data_bus, TLmux_out}),
-		.H_rst_n(1'b1),
+		.h_rst_n(1'b1),
 		.reg_out(T_out)
 	);
 
@@ -336,7 +336,7 @@ module topLevel
 	// of P that gets pushed, so P never stores it and its bus driver adds it.
 	// PHP and BRK push it set, and an IRQ or NMI pushes it clear.
 	always_comb begin
-		Pmux_out = signals.Pmux_sel == pSel_ctl_pvect ? ctl_pvect : data_bus;
+		Pmux_out = signals.Pmux_sel == p_sel_ctl_Pvect ? ctl_Pvect : data_bus;
 		Pmux_out.ONE = 1;
 		Pmux_out.B = 0;
 	end
@@ -357,7 +357,7 @@ module topLevel
 
 	// #region IR
 
-	assign IRmux_out = signals.IRmux_sel == irSel_data_bus ? data_bus : ctl_irvect;
+	assign IRmux_out = signals.IRmux_sel == ir_sel_data_bus ? data_bus : ctl_IRvect;
 
 	always_ff @(posedge clk) begin
 		if (signals.IR_ld)
@@ -375,9 +375,9 @@ module topLevel
 		.ctl(signals),
 		.P_in(P_out),
 		.IR_in(IR_out),
-		.alu_flags_in(alu_flags),
+		.ALU_flags_in(ALU_flags),
 		.ALUA_sign(ALU_Amux_out[7]),
-		.mem_data(mem_rData),
+		.mem_data(mem_rdata),
 		.state_out(dbg_state_out),
 		.sync_out(dbg_sync),
 		.interrupt_out(dbg_interrupt)
@@ -391,10 +391,10 @@ module topLevel
 
 	always_comb begin
 		unique case (signals.IRQLmux_sel)
-			irqlSel_fe: IRQLmux_out = 8'hfe;
-			irqlSel_ff: IRQLmux_out = 8'hff;
-			irqlSel_fa: IRQLmux_out = 8'hfa;
-			irqlSel_fb: IRQLmux_out = 8'hfb;
+			irql_sel_fe: IRQLmux_out = 8'hfe;
+			irql_sel_ff: IRQLmux_out = 8'hff;
+			irql_sel_fa: IRQLmux_out = 8'hfa;
+			irql_sel_fb: IRQLmux_out = 8'hfb;
 		endcase
 	end
 	assign IRQbuf_out.l = signals.IRQL_en ? IRQLmux_out : 8'h00;
