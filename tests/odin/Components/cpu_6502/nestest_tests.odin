@@ -1,4 +1,4 @@
-package topLevel
+package cpu_6502
 
 /*
 Runs Kevin Horton's nestest ROM and compares the CPU with the log of a known

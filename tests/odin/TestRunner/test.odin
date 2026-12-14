@@ -6,5 +6,5 @@ package TestRunner
 @(require) import "../Components/CountReg"
 @(require) import "../Components/PC"
 @(require) import "../Components/SPReg"
-@(require) import "../Components/topLevel"
+@(require) import "../Components/cpu_6502"
 @(require) import "../TestMap"

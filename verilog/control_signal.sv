@@ -15,7 +15,7 @@ module control_signal
 	input cpu_state_t state,
 	input rdy,
 
-	// See interrupts.sv
+	// See cpu_interrupts.sv
 	input take_interrupt,
 	input in_interrupt,
 	input use_nmi_vector,

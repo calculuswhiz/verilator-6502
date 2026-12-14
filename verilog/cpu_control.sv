@@ -1,4 +1,4 @@
-module control
+module cpu_control
 	import cpu_pkg::*;
 	import control_pkg::*;
 	import cpu_state_pkg::*;
@@ -41,7 +41,7 @@ module control
 
 	logic take_interrupt, in_interrupt, use_nmi_vector;
 
-	interrupts Interrupts(
+	cpu_interrupts Interrupts(
 		.*,
 		.irq_disable(P_in.I),
 		.sync(sync_out)

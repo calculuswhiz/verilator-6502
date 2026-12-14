@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="3201.4" height="840" viewBox="0 0 3201.4 840" font-family="Menlo, DejaVu Sans Mono, Consolas, monospace">
-<!-- 6502 datapath, drawn from verilog/topLevel.sv. Mux inputs are listed top to bottom by select value. -->
+<!-- 6502 datapath, drawn from verilog/cpu_6502.sv. Mux inputs are listed top to bottom by select value. -->
 <style>
 .w{fill:none;stroke:#000;stroke-width:1.6}
 .ctlw{fill:none;stroke:#000;stroke-width:1.2}

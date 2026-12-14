@@ -1,10 +1,12 @@
 # sv-6502
 
+A 6502 CPU in SystemVerilog. It implements the NMOS 6502 as found in the NES's Ricoh 2A03 and 2A07, which has no decimal mode: SED and CLD change the D flag, but ADC and SBC ignore it. It's only the CPU, without the rest of those chips (sound, DMA and so on), and it isn't the CMOS 65C02.
+
 This project is a continuation on the work I did [here](https://github.com/calculuswhiz/xilinx-6502). That project is very outdated and broken, but maybe you can use some of the xilinx stuff for easier setup.
 
 This is a purely digital SystemVerilog simulation. It is not a hardware copy of a 6502. It has different architecture, for example:
-- Every CPU is distinct and in theory cannot interfere with others
-    - Unofficial opcodes will be implemented with extra dedicated ALU ops
+- Each CPU instance keeps all its own state, so several can run side by side.
+- Unofficial opcodes mostly reuse the official ones' ALU ops. Only ALR and ARR have their own.
 
 ## Requirements
 
@@ -35,13 +37,13 @@ Then run all the tests:
 
 Run `make` again whenever you change the Verilog, or the tests will use the old CPU. Changes to the tests and to the `.asm` programs don't need it. After upgrading Verilator, run `make clean` first.
 
-To test a single component, e.g., ALU (`topLevel` is the whole CPU):
+To test a single component, e.g., ALU (`cpu_6502` is the whole CPU):
 
     odin test ./tests/odin/Components/ALU
 
 To run a single test, give its package and name:
 
-    odin test ./tests/odin/Components/topLevel -define:ODIN_TEST_NAMES=topLevel.asm_stack
+    odin test ./tests/odin/Components/cpu_6502 -define:ODIN_TEST_NAMES=cpu_6502.asm_stack
 
 ### CPU tests
 
@@ -51,7 +53,11 @@ Each program in `6502-code/ROM/*.test.asm` states its expected results in its ow
     sta $0200         ; expect [$0200]=$00
     bcs target        ; expect PC=target cycles=3
 
-Every instruction's cycle count is also checked against `scripts/6502_opcode_cycles.csv`. Failures point at the source line, e.g. `6502-code/ROM/stack.test.asm:12: `pha`: [$01ff] expected $ff, got $00`. To add a program, write the `.asm` (end it with `trap: jmp trap`) and add a one-line test to `tests/odin/Components/topLevel/asm_tests.odin`. The full syntax is at the top of `asm_runner.odin`.
+Every instruction's cycle count is also checked against `scripts/6502_opcode_cycles.csv`. Failures point at the source line:
+
+    6502-code/ROM/stack.test.asm:13: `pha`: [$01ff] expected $ff, got $00
+
+To add a program, write the `.asm` (end it with `trap: jmp trap`) and add a one-line test to `tests/odin/Components/cpu_6502/asm_tests.odin`. The full syntax is at the top of `asm_runner.odin`.
 
 Tests can also drive the interrupt and RDY lines in a chosen cycle of an instruction, and say which interrupt follows it:
 
@@ -64,7 +70,7 @@ Tests can also drive the interrupt and RDY lines in a chosen cycle of an instruc
 
     make nestest
 
-This downloads Kevin Horton's [nestest](https://www.nesdev.org/wiki/Emulator_tests) ROM and the log of a good run into `obj_dir`, then compares the registers and cycle count with the log before every instruction. It covers every official opcode except BRK and CLI, and most unofficial ones, but no interrupts. The ROM isn't part of this repo. Once downloaded, it runs with the other tests too; until then they skip it with a warning.
+This downloads Kevin Horton's [nestest](https://www.nesdev.org/wiki/Emulator_tests) ROM and the log of a good run into `obj_dir`, then compares the registers and cycle count with the log before every instruction. It covers every official opcode except BRK and CLI, and most unofficial ones, but no interrupts. The ROM isn't part of this repo. Once downloaded, it runs with the other tests too; until then they skip it with a warning. `make clean` deletes the download, so run `make nestest` again after it.
 
 ### Waveforms
 
@@ -77,16 +83,18 @@ Each CPU test program writes a waveform to `vcd_out`, named after the program:
 ## Structure
 
 - odin testbenches are in `tests/odin`.
-- `pictures/Datapath.svg` shows the datapath in `verilog/topLevel.sv`: registers, muxes, and what drives each bus.
+- `pictures/Datapath.svg` shows the datapath in `verilog/cpu_6502.sv`: registers, muxes, and what drives each bus.
 - SystemVerilog files go in the `verilog` folder.
 - All compiled objects go in the `obj_dir` folder, which `make` creates
 - Test 6502 programs go in the `6502-code` folder
+- `scripts` has the opcode tables, the list of CPU states, and the generators that turn them into SystemVerilog and Odin. It also has the one that writes the C and Odin bindings, which `make` runs.
+- `filters` has the state names for Surfer.
 
 ## Interrupts and reset
 
-`nmi_n` and `irq_n` are inputs to `topLevel`, active low like the 6502's pins. Tie them to 1 if you don't use them. They are sampled on the rising edge of `clk`, which ends a cycle. NMI is taken once per falling edge, and IRQ for as long as its line is low and I is clear.
+`nmi_n` and `irq_n` are inputs to `cpu_6502`, active low like the 6502's pins. Tie them to 1 if you don't use them. They are sampled on the rising edge of `clk`, which ends a cycle. NMI is taken once per falling edge, and IRQ for as long as its line is low and I is clear.
 
-The timing follows the NMOS 6502, including the late effect of CLI, SEI and PLP, the rules for branches, and an NMI taking over the vector of a BRK or IRQ. `verilog/interrupts.sv` has the details.
+The timing follows the NMOS 6502, including the late effect of CLI, SEI and PLP, the rules for branches, and an NMI taking over the vector of a BRK or IRQ. `verilog/cpu_interrupts.sv` has the details.
 
 Reset sets I and takes 3 off S, so S is `$fd` after power-on. It takes 3 cycles, not the 6502's 7.
 

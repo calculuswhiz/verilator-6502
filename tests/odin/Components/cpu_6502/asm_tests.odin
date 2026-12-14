@@ -1,4 +1,4 @@
-package topLevel
+package cpu_6502
 
 // Each test runs `6502-code/ROM/<name>.test.asm` and checks its `; expect`
 // comments. See asm_runner.odin for the syntax.
