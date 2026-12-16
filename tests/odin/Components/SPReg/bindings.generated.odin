@@ -4,7 +4,11 @@ package SPReg
 
 import "../../LibVerilator/VerilatedVcdC"
 
-foreign import VSPReg_lib {"system:c++", "../../../../obj_dir/VSPReg.binding.a", "../../../../obj_dir/libVSPReg.a"}
+// Where the libraries are, relative to this file. Another build of VSPReg can
+// be linked instead with -define:VSPReg_LIB_DIR=<folder>.
+VSPReg_LIB_DIR :: #config(VSPReg_LIB_DIR, "../../../../obj_dir")
+
+foreign import VSPReg_lib {"system:c++", VSPReg_LIB_DIR + "/VSPReg.binding.a", VSPReg_LIB_DIR + "/libVSPReg.a"}
 
 VSPReg :: distinct rawptr
 

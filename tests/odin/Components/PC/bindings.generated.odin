@@ -4,7 +4,11 @@ package PC
 
 import "../../LibVerilator/VerilatedVcdC"
 
-foreign import VPC_lib {"system:c++", "../../../../obj_dir/VPC.binding.a", "../../../../obj_dir/libVPC.a"}
+// Where the libraries are, relative to this file. Another build of VPC can
+// be linked instead with -define:VPC_LIB_DIR=<folder>.
+VPC_LIB_DIR :: #config(VPC_LIB_DIR, "../../../../obj_dir")
+
+foreign import VPC_lib {"system:c++", VPC_LIB_DIR + "/VPC.binding.a", VPC_LIB_DIR + "/libVPC.a"}
 
 VPC :: distinct rawptr
 

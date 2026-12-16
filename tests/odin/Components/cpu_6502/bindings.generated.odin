@@ -4,7 +4,11 @@ package cpu_6502
 
 import "../../LibVerilator/VerilatedVcdC"
 
-foreign import Vcpu_6502_lib {"system:c++", "../../../../obj_dir/Vcpu_6502.binding.a", "../../../../obj_dir/libVcpu_6502.a"}
+// Where the libraries are, relative to this file. Another build of Vcpu_6502 can
+// be linked instead with -define:Vcpu_6502_LIB_DIR=<folder>.
+Vcpu_6502_LIB_DIR :: #config(Vcpu_6502_LIB_DIR, "../../../../obj_dir")
+
+foreign import Vcpu_6502_lib {"system:c++", Vcpu_6502_LIB_DIR + "/Vcpu_6502.binding.a", Vcpu_6502_LIB_DIR + "/libVcpu_6502.a"}
 
 Vcpu_6502 :: distinct rawptr
 

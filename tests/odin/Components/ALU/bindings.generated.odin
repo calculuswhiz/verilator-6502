@@ -4,7 +4,11 @@ package ALU
 
 import "../../LibVerilator/VerilatedVcdC"
 
-foreign import VALU_lib {"system:c++", "../../../../obj_dir/VALU.binding.a", "../../../../obj_dir/libVALU.a"}
+// Where the libraries are, relative to this file. Another build of VALU can
+// be linked instead with -define:VALU_LIB_DIR=<folder>.
+VALU_LIB_DIR :: #config(VALU_LIB_DIR, "../../../../obj_dir")
+
+foreign import VALU_lib {"system:c++", VALU_LIB_DIR + "/VALU.binding.a", VALU_LIB_DIR + "/libVALU.a"}
 
 VALU :: distinct rawptr
 

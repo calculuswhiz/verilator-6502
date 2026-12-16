@@ -4,7 +4,11 @@ package CountReg
 
 import "../../LibVerilator/VerilatedVcdC"
 
-foreign import VCountReg_lib {"system:c++", "../../../../obj_dir/VCountReg.binding.a", "../../../../obj_dir/libVCountReg.a"}
+// Where the libraries are, relative to this file. Another build of VCountReg can
+// be linked instead with -define:VCountReg_LIB_DIR=<folder>.
+VCountReg_LIB_DIR :: #config(VCountReg_LIB_DIR, "../../../../obj_dir")
+
+foreign import VCountReg_lib {"system:c++", VCountReg_LIB_DIR + "/VCountReg.binding.a", VCountReg_LIB_DIR + "/libVCountReg.a"}
 
 VCountReg :: distinct rawptr
 

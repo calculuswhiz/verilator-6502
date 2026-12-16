@@ -87,7 +87,7 @@ Each CPU test program writes a waveform to `vcd_out`, named after the program:
 - SystemVerilog files go in the `verilog` folder.
 - All compiled objects go in the `obj_dir` folder, which `make` creates
 - Test 6502 programs go in the `6502-code` folder
-- `scripts` has the opcode tables, the list of CPU states, and the generators that turn them into SystemVerilog and Odin. It also has the one that writes the C and Odin bindings, which `make` runs.
+- `scripts` has the opcode tables, the list of CPU states, and the generators that turn them into SystemVerilog and Odin. It also has the one that writes the C and Odin bindings, which `make` runs. The Odin bindings link the model's libraries from `obj_dir` by default. To link another build of a model, such as one Verilated without `--trace`, pass its folder relative to the bindings file: `-define:V<module>_LIB_DIR=<folder>`.
 - `filters` has the state names for Surfer.
 
 ## Interrupts and reset
