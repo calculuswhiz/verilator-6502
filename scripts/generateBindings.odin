@@ -10,6 +10,12 @@ The model is a C++ class, so it stays behind an opaque handle with C wrappers fo
 create/destroy/eval/trace. Ports are exposed as pointers instead of one getter or
 setter each: `ports(handle)` returns a struct pointing at every port, valid until
 destroy().
+
+The Odin file links the model's libraries from the folder of <out.cpp>, by a path
+relative to itself. That folder is a #config named V<module>_LIB_DIR, so a program
+can link another build of the same model, such as one Verilated without --trace:
+
+	odin build . -define:V<module>_LIB_DIR=<folder, relative to the Odin file>
 */
 
 import "core:fmt"
@@ -59,15 +65,13 @@ main :: proc() {
 		os.exit(1)
 	}
 
-	// The Odin file links the archive by a path relative to itself.
-	out_dir := filepath.dir(cpp_path)
-	archive_rel := relative_to(odin_path, fmt.tprintf("%s/%s.binding.a", out_dir, model))
-	model_rel := relative_to(odin_path, fmt.tprintf("%s/lib%s.a", out_dir, model))
+	// The Odin file links the libraries by a path relative to itself.
+	lib_dir_rel := relative_to(odin_path, filepath.dir(cpp_path))
 
 	header_comment := fmt.tprintf("GENERATED from %s by scripts/generateBindings.odin. DO NOT EDIT.", header_path)
 	write_if_changed(cpp_path, gen_cpp(model, ports[:], header_comment))
 	vcd_import := relative_to(odin_path, VCD_PACKAGE)
-	write_if_changed(odin_path, gen_odin(model, odin_package, archive_rel, model_rel, vcd_import, ports[:], header_comment))
+	write_if_changed(odin_path, gen_odin(model, odin_package, lib_dir_rel, vcd_import, ports[:], header_comment))
 }
 
 @(private = "file")
@@ -173,7 +177,7 @@ gen_cpp :: proc(model: string, ports: []Port, header_comment: string) -> string 
 
 @(private = "file")
 gen_odin :: proc(
-	model, pkg, archive_rel, model_rel, vcd_import: string,
+	model, pkg, lib_dir_rel, vcd_import: string,
 	ports: []Port,
 	header_comment: string,
 ) -> string {
@@ -181,7 +185,10 @@ gen_odin :: proc(
 	w :: fmt.sbprintf
 	w(&b, "package %s\n\n// %s\n\n", pkg, header_comment)
 	w(&b, "import \"%s\"\n\n", vcd_import)
-	w(&b, "foreign import %s_lib {{\"system:c++\", \"%s\", \"%s\"}\n\n", model, archive_rel, model_rel)
+	w(&b, "// Where the libraries are, relative to this file. Another build of %s can\n", model)
+	w(&b, "// be linked instead with -define:%s_LIB_DIR=<folder>.\n", model)
+	w(&b, "%s_LIB_DIR :: #config(%s_LIB_DIR, \"%s\")\n\n", model, model, lib_dir_rel)
+	w(&b, "foreign import %s_lib {{\"system:c++\", %s_LIB_DIR + \"/%s.binding.a\", %s_LIB_DIR + \"/lib%s.a\"}\n\n", model, model, model, model, model)
 	w(&b, "%s :: distinct rawptr\n\n", model)
 
 	name_width := 0
